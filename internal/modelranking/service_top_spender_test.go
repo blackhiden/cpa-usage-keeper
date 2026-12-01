@@ -176,7 +176,24 @@ func TestServiceLeaderboardAttachesTopSpender(t *testing.T) {
 	if len(scoped.Entries) != 1 || scoped.Entries[0].Model != "gpt-5" {
 		t.Fatalf("scoped entries = %+v", scoped.Entries)
 	}
-	if scoped.Entries[0].TopSpender == nil || scoped.Entries[0].TopSpender.DisplayName != maskedKey("sk-cheap-111111111111") {
-		t.Fatalf("scoped top spender = %+v, want the viewer's own key", scoped.Entries[0].TopSpender)
+	// The board stays the viewer's own slice: one request, not the instance total.
+	if scoped.Entries[0].RequestCount != 1 {
+		t.Fatalf("scoped request count = %d, want the viewer's own 1", scoped.Entries[0].RequestCount)
+	}
+	// ...but the attribution names the key that actually leads the model.
+	if want := maskedKey("sk-frequent-444444444444"); scoped.Entries[0].TopSpender == nil || scoped.Entries[0].TopSpender.DisplayName != want {
+		t.Fatalf("scoped top spender = %+v, want the instance leader %q", scoped.Entries[0].TopSpender, want)
+	}
+
+	// A viewer who genuinely leads a metric still sees their own key.
+	leading, err := service.LeaderboardWithOptions(context.Background(), PeriodToday, MetricTotalTokens, LeaderboardOptions{ScopeKey: "sk-cheap-111111111111"})
+	if err != nil {
+		t.Fatalf("LeaderboardWithOptions (tokens): %v", err)
+	}
+	if len(leading.Entries) != 1 || leading.Entries[0].TopSpender == nil {
+		t.Fatalf("scoped token board = %+v", leading.Entries)
+	}
+	if want := maskedKey("sk-cheap-111111111111"); leading.Entries[0].TopSpender.DisplayName != want {
+		t.Fatalf("scoped token top spender = %q, want %q", leading.Entries[0].TopSpender.DisplayName, want)
 	}
 }

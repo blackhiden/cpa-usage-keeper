@@ -1543,7 +1543,9 @@ one combined value.
 **Resolutions (2026-11-19 expansion):** OQ-MR-1 remains the quantitative
 metrics with `total_tokens` default; OQ-MR-2 now supports a model-level
 `overall` score with model-population explanation; OQ-MR-3 now exposes a
-strictly viewer-scoped card on `/key-ranking`; OQ-MR-4 uses project `TZ` for
+strictly viewer-scoped card on `/key-ranking` (its Top spender column is
+instance-wide by design, so a viewer reads the real leader rather than their own
+name); OQ-MR-4 uses project `TZ` for
 both rankings; OQ-MR-5 remains every usage event; OQ-MR-6 remains exact `TRIM`
 alias matching.
 
@@ -1905,11 +1907,14 @@ the API-key viewer page, strictly filtered to the session key's
 ("one of my user asked"), yet the global model ranking aggregates traffic from
 every key. A viewer card is the safe way to serve that audience.
 **Expected Benefits:** Viewers can see their own model mix without seeing other
-users' usage; one interaction pattern across both roles.
+users' usage totals; one interaction pattern across both roles.
 **Trade-offs:** Requires a second authorization path
 (`RegisterKeyViewerRoutes`-style), scoping tests, and a clear label that the
 viewer sees only their own key; the global ranking must never be reachable from
-the viewer group.
+the viewer group. The Top spender column is the one deliberate exception: it
+names the instance-wide leader of each model (masked label only), because
+scoping the attribution to the viewer would make the column always repeat the
+viewer's own name.
 **Implementation Impact:** `internal/modelranking/httpapi/routes.go`,
 `internal/api/router.go`, `web/src/pages/KeyRankingPage.tsx`,
 `docs/MERGE-PRESERVATION.md`.

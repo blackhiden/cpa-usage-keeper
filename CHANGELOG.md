@@ -114,6 +114,17 @@ All notable changes to this project are documented here.
   every tool in the image agrees with the configured project zone (Go already
   preferred `TZ`, which is why application timestamps were correct).
 
+- **A viewer's Model Ranking card always named the viewer as Top spender.**
+  `attachTopSpenders` passed the caller's `LeaderboardOptions.ScopeKey` into
+  `ListModelRankingSpenders`, so a `/key-ranking` viewer picked the leader inside
+  its own rollup slice only: every row named their own key even when another key
+  spent more. The spender aggregate now runs with an empty scope. The viewer board
+  still ranks only the viewer's models and keeps every value column session
+  scoped, while the Top spender column resolves the instance-wide leader.
+  `LeaderboardOptions.ScopeKey` scopes the ranked rows only, and
+  `internal/modelranking/service_top_spender_test.go` asserts both the scoped row
+  and the real leader.
+
 
 ### Added
 
@@ -126,7 +137,9 @@ All notable changes to this project are documented here.
   tokens, then requests). The value is computed from the API-key-scoped slices
   the rollup already writes next to the global rows
   (`ListModelRankingSpenders`), so this needs no new table, migration, or
-  backfill, and the aggregation is cached with the board it belongs to. Labels
+  backfill, and the aggregation is cached with the board it belongs to. Attribution
+  always ranks across every key, so an API-key viewer's card names the real leader
+  of each model instead of repeating the viewer's own name. Labels
   reuse the API-key ranking's safe names (CPA key name → alias → masked key); an
   unknown key renders masked and never raw. The column, its metric-driven leader
   rule, and its masked-label contract are registered as a permanent,

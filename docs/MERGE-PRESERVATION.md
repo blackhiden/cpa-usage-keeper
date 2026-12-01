@@ -477,6 +477,13 @@ leader rule, or exposing the raw key requires §1.
 - **Attribution source:** only API-key-scoped rollup slices
   (`model_ranking_period_stats.scope_key <> ''`, reader pool). Global rows are
   never read; no new table, migration, or backfill may be added for this column.
+- **Attribution scope (must survive):** the leader is always chosen from **every**
+  key, never narrowed to the caller's scope. A viewer-scoped board keeps its rows,
+  values, providers, cost, and trend restricted to the viewer's API group, but the
+  Top spender column must still name the key that actually leads the model across
+  the instance — otherwise the viewer only ever reads their own name. The viewer
+  board therefore calls the spender aggregate with an empty scope while the
+  ranked rows keep `LeaderboardOptions.ScopeKey`.
 - **Failure behavior:** an attribution read error fails the request instead of
   serving a silently unlabeled board.
 - **Frontend:** `web/src/features/model-ranking/ModelRankingSection.tsx`
@@ -601,6 +608,8 @@ need_grep internal/repository/model_ranking_rollup.go 'ListModelRankingSpenders'
 need_grep internal/modelranking/service.go 'attachTopSpenders'
 need_grep internal/modelranking/service.go 'modelRankingSpenderDimensions'
 need_grep internal/modelranking/service.go 'modelRankingSpenderOutranks'
+# Attribution must stay instance-wide even on the viewer card.
+need_grep internal/modelranking/service.go 'ListModelRankingSpenders(ctx, db, string(window.Kind), window.Key, "", options.Provider, models)'
 need_grep web/src/features/model-ranking/ModelRankingSection.tsx 'data-model-ranking-top-spender'
 need_grep web/src/i18n/index.ts 'top_spender_hint'
 

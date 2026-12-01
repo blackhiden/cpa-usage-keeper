@@ -73,7 +73,10 @@ type ScoreExplanation struct {
 }
 
 type LeaderboardOptions struct {
-	Provider     string
+	Provider string
+	// ScopeKey limits the ranked rows to one API group key. Top-spender
+	// attribution always ranks across every key, so a viewer-scoped board still
+	// names the key that actually leads each of its models.
 	ScopeKey     string
 	IncludeTrend bool
 }
@@ -290,8 +293,9 @@ func buildModelOverallEntries(rows []dto.ModelRankingRow) []Entry {
 }
 
 // attachTopSpenders names the API key behind each ranked model. The rollup
-// stores the per-key slices of every period next to the global rows, so this is
-// a bounded aggregate over the scoped rows of the ranked models only.
+// stores one slice per API key next to the global rows, so the leader is
+// resolved across every key: a viewer-scoped board ranks only the viewer's own
+// models, but the column still has to name the key that actually leads them.
 func attachTopSpenders(ctx context.Context, db *gorm.DB, board *Response, window Window, options LeaderboardOptions) error {
 	if len(board.Entries) == 0 {
 		return nil
@@ -302,7 +306,7 @@ func attachTopSpenders(ctx context.Context, db *gorm.DB, board *Response, window
 			models = append(models, entry.Model)
 		}
 	}
-	rows, err := repository.ListModelRankingSpenders(ctx, db, string(window.Kind), window.Key, options.ScopeKey, options.Provider, models)
+	rows, err := repository.ListModelRankingSpenders(ctx, db, string(window.Kind), window.Key, "", options.Provider, models)
 	if err != nil {
 		return err
 	}

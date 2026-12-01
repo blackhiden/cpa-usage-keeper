@@ -399,7 +399,10 @@ Key invariants:
   the scoped rollup slices, labels resolved through `cpa_api_keys`), and scoped
   read caching) plus
   `internal/modelranking/httpapi/` registering global admin and own-key viewer
-  routes. `internal/repository/model_ranking_rollup.go` owns the additive
+  routes. The attribution is deliberately not narrowed to the caller's scope: the
+  ranked rows and every value column stay session-scoped for a viewer, while the
+  top spender is resolved across all keys so the column names the real leader.
+  `internal/repository/model_ranking_rollup.go` owns the additive
   `model_ranking_period_stats` and checkpoint read/write path; the existing
   serial usage aggregation runner shares its event pages when cursors align and
   commits rollups with the cursor. The reader uses alias grouping

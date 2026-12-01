@@ -114,6 +114,15 @@ describe('ModelRankingSection', () => {
     expect(container.querySelector('[data-model-ranking-top-spender]')?.textContent).toBe('—');
   });
 
+  it('names the instance-wide leader on the viewer card', async () => {
+    await act(async () => root.render(<ModelRankingSection viewerScope />));
+    expect(api.fetchModelRankingLeaderboard).toHaveBeenCalledWith('today', 'total_tokens', expect.any(AbortSignal), '', true);
+    expect(container.querySelector('[data-model-ranking-viewer-scope]')).not.toBeNull();
+    expect(container.querySelector('[data-model-ranking-top-spender]')?.textContent).toBe('Alpha Key');
+    const header = Array.from(container.querySelectorAll('thead th')).find((node) => node.textContent === 'Top spender');
+    expect(header?.getAttribute('title')).toContain('across every key');
+  });
+
   it('offers exactly six periods and persists a period change', async () => {
     await render();
     await act(async () => container.querySelector<HTMLButtonElement>('[data-model-ranking-controls] button')!.click());

@@ -161,9 +161,11 @@ keys that are synchronized from CPA itself.
   key; client-provided API key IDs or scope fields are rejected and the global
   admin route is forbidden to viewers. The viewer card supports the same
   quantitative metrics, overall score, provider filter, trend, and cost state,
-  but never exposes another key's model totals. Because the board is filtered to
-  the viewer's API group, the top-spending key of every row is the viewer's own
-  key.
+  and never exposes another key's model totals: row values, providers, cost, and
+  trend stay scoped to my API group. The **Top spender** column is the exception
+  the scope demands — it names the API key that genuinely leads each model across
+  the whole instance, so a viewer sees the real leader instead of always reading
+  their own name.
 - **UC-10 — Stay current.** As an admin, I see a notification when a newer
   release is available (hidden for dev builds).
 - **UC-11 — Data safety.** As an admin, daily backups and the 90-day →
@@ -419,11 +421,13 @@ Viewer endpoints are rate-limited per viewer session. Request events, provider g
   request count. Every order ends with the API group key as the deterministic
   tie-break. The aggregate reads only the API-key-scoped rollup slices of the
   ranked models (`model_ranking_period_stats.scope_key <> ''`) and never the
-  global rows, which duplicate them without a key identity. The label resolves
-  through `cpa_api_keys` in the API-key ranking order (CPA key name → operator
-  alias → masked key); an unknown key renders masked, never raw. The provider
-  filter also narrows the attribution, and a failed attribution read fails the
-  request instead of serving a silently wrong name.
+  global rows, which duplicate them without a key identity, but it is never
+  narrowed to one key: the top spender is the instance-wide leader of the model,
+  so a viewer-scoped board also names the key that actually leads each of its
+  rows. The label resolves through `cpa_api_keys` in the API-key ranking order
+  (CPA key name → operator alias → masked key); an unknown key renders masked,
+  never raw. The provider filter also narrows the attribution, and a failed
+  attribution read fails the request instead of serving a silently wrong name.
 
 - **Community ranking** is opt-in. When enabled, the instance generates an
   **ed25519** identity persisted via `AppSetting` (saved transactionally with

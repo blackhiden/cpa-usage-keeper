@@ -178,7 +178,7 @@ export function ModelRankingSection({ viewerScope = false, linkedPeriod, onPerio
                 <th className={styles.rankColumn}>{t('model_ranking.rank')}</th>
                 <th>{t('model_ranking.model')}</th>
                 <th>{t('model_ranking.providers')}</th>
-                <th title={t('model_ranking.top_spender_hint')}>{t('model_ranking.top_spender')}</th>
+                <th title={t(viewerScope ? 'model_ranking.top_spender_hint_viewer' : 'model_ranking.top_spender_hint')}>{t('model_ranking.top_spender')}</th>
                 <th className={styles.numberCell}>{t(`model_ranking.metric_short_${metric}`)}</th>
                 <th className={styles.numberCell}>{t('model_ranking.cost')}</th>
                 <th className={styles.numberCell}>{t('model_ranking.trend')}</th>
