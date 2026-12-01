@@ -552,6 +552,7 @@ Completed logins use the existing `AUTH_SESSION_TTL` and show **OIDC login** in 
 | --- | --- | --- | --- |
 | `TZ` | No | `Asia/Shanghai` | Timezone used for statistics and display; Today, daily totals, page timestamps, log timestamps, and daily cleanup are calculated in this timezone |
 | `REQUEST_TIMEOUT` | No | `30s` | Timeout for CPA HTTP requests and Redis queue operations |
+| `RANKING_ENABLED` | No | `true` | Set to `false` to hide the ranking pages and disable background ranking sync |
 | `TLS_SKIP_VERIFY` | No | `false` | Skip TLS certificate verification for CPA HTTPS and Redis queue TLS; enable only with self-signed certificates |
 
 `TZ` only decides how instants are labeled and where calendar boundaries fall; it never changes instants. Keeper trusts the container clock, so keep the host NTP-synchronized. A host offset by a whole timezone (for example an RTC kept in local time while the system assumes UTC) still starts cleanly, but every Keeper-generated timestamp — log lines, **Updated …**, ranking snapshots — appears in the future, and the Today windows no longer contain the events CPA reported, which empties the API-key leaderboard and today's daily views until the clock is corrected. Compare the container clock with an external UTC reference instead of adjusting `TZ`:

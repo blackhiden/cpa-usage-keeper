@@ -17,7 +17,7 @@ import type {
 } from '@/features/ranking/types';
 import type { AuthSessionAPIKeySummary } from '@/lib/types';
 import { ModelRankingSection } from '@/features/model-ranking/ModelRankingSection';
-import shellStyles from '@/features/key-viewer/KeyViewerShell.module.scss';
+import shellStyles from '@/components/dashboard/PageShell.module.scss';
 import rankingStyles from '@/features/ranking/RankingPage.module.scss';
 
 const KEY_RANKING_POLL_INTERVAL_MS = 60_000;

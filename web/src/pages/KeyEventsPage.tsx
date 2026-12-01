@@ -19,7 +19,7 @@ import {
 } from '@/utils/usage/customRange';
 import { buildUsageRangeQuery } from '@/utils/usage/rangeQuery';
 import { loadKeyViewerTimeRange, persistKeyViewerTimeRange } from '@/features/key-viewer/timeRange';
-import styles from '@/features/key-viewer/KeyViewerShell.module.scss';
+import styles from '@/components/dashboard/PageShell.module.scss';
 
 const REQUEST_EVENTS_COLUMN_STORAGE_KEY = 'cli-proxy-usage-key-events-columns-v1';
 const REQUEST_EVENTS_COLUMN_ORDER_STORAGE_KEY = 'cli-proxy-usage-key-events-column-order-v1';

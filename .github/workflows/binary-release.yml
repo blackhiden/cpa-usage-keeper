@@ -369,7 +369,7 @@ jobs:
                   raise SystemExit(f"Invalid {arch} release metadata")
               url = f"https://github.com/blackhiden/cpa-usage-keeper/releases/download/{tag}/{filename}"
               pattern = (
-                  r'(?m)^([ \t]*url ")https://github\.com/Willxup/cpa-usage-keeper/releases/download/'
+                  r'(?m)^([ \t]*url ")https://github\.com/blackhiden/cpa-usage-keeper/releases/download/'
                   rf'[^/"\n]+/cpa-usage-keeper_[^/"\n]+_darwin_{arch}\.tar\.gz'
                   r'("[ \t]*\n[ \t]*sha256 ")[0-9a-f]{64}("[ \t]*)$'
               )

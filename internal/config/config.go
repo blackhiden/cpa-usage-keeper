@@ -119,6 +119,8 @@ type Config struct {
 	IPEnrichmentTTL time.Duration
 	// IPEnrichmentTimeout 是单次后台反解查询的超时时间。
 	IPEnrichmentTimeout time.Duration
+	// RankingEnabled 控制排行榜入口及自愿参榜后的后台同步。
+	RankingEnabled bool
 	// OIDC 是可选的管理员身份平台登录；配置加载只做本地校验。
 	OIDC oidc.Config
 }
@@ -260,6 +262,10 @@ func Load(options LoadOptions) (*Config, error) {
 		return nil, fmt.Errorf("IP_ENRICHMENT_TIMEOUT must be positive")
 	}
 
+	rankingEnabled, err := getBool("RANKING_ENABLED", true)
+	if err != nil {
+		return nil, err
+	}
 	authEnabledValue := strings.TrimSpace(os.Getenv("AUTH_ENABLED"))
 	authEnabled, err := getBool("AUTH_ENABLED", true)
 	if err != nil {
@@ -358,6 +364,7 @@ func Load(options LoadOptions) (*Config, error) {
 		LogDir:                          filepath.Join(workDir, workDirLogsName),
 		LogRetentionDays:                logRetentionDays,
 		AuthEnabled:                     authEnabled,
+		RankingEnabled:                  rankingEnabled,
 		LoginPassword:                   strings.TrimSpace(os.Getenv("LOGIN_PASSWORD")),
 		AuthSessionTTL:                  authSessionTTL,
 		IPEnrichmentEnabled:             ipEnrichmentEnabled,

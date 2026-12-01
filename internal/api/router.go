@@ -57,6 +57,7 @@ type QuotaProvider interface {
 }
 
 type StatusRouteConfig struct {
+	RankingEnabled             bool
 	CPAPublicURL               string
 	CPARequestLogAccessEnabled bool
 }
@@ -408,6 +409,7 @@ func stripBasePath(basePath, requestPath string) (string, bool) {
 }
 
 type statusResponse struct {
+	RankingEnabled             bool   `json:"ranking_enabled"`
 	Running                    bool   `json:"running"`
 	SyncRunning                bool   `json:"sync_running"`
 	Timezone                   string `json:"timezone"`
@@ -450,6 +452,7 @@ func registerStatusRoutes(router gin.IRoutes, statusProvider StatusProvider, con
 
 func buildStatusResponse(status poller.Status, config StatusRouteConfig) statusResponse {
 	response := statusResponse{
+		RankingEnabled:             config.RankingEnabled,
 		Running:                    status.Running,
 		SyncRunning:                status.SyncRunning,
 		Timezone:                   time.Local.String(),

@@ -7,6 +7,21 @@ All notable changes to this project are documented here.
 
 ### Merged from Upstream
 
+- **Upstream `fdbce58d` merge (ranking + UI primitives).** Merged
+  `upstream/main` (head `fdbce58d`, merge base `8138f547`) into `dev`. Seven
+  files conflicted; all were resolved in favor of the fork's protected features
+  (`PF-01`…`PF-11`). The fork's `internal/ranking` package (local ranking,
+  `PF-03`) was kept and upstream's incompatible community-ranking refactor
+  (`public.go`, `settings.go`, `worker.go`, `internal/api/ranking.go`, and the
+  `app.go`/`router.go` wiring) was dropped. `App.tsx`, `UsagePage.tsx`,
+  `KeyRankingPage.tsx`, and `SessionSettingsCard.tsx` combined the fork's
+  `isEmbeddedInCPAMC`/local-ranking behavior with upstream's `rankingEnabled`
+  capability. Follow-up fixes restored the `menu` SCSS import, removed a
+  duplicate scroll-height token and the dead `index.css`, dropped upstream's
+  dead `RankingSection`/`KeyRankingPage` tests, and aligned the stale `Willxup`
+  release expectations with the fork's `blackhiden` repo. `make verify` passes
+  (backend tests, 258 frontend files / 2210 passed, lint, typecheck, build).
+
 - **Unified dashboard charts and credential controls (upstream `5cd9ae19`).**
   Synchronized 24 upstream commits adding shared `ChartSurface`, `MetricChip`,
   `SectionToolbar`, `SwitchControl`, and `PillSwitcher` primitives, refreshing

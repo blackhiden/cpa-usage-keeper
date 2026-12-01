@@ -52,7 +52,7 @@ func TestSuccessPersistsAcrossRestartUpgradeAndRollback(t *testing.T) {
 			t.Fatalf("unexpected request: %s headers=%v", r.URL, r.Header)
 		}
 		v := strings.Split(r.URL.Path, "/")[5]
-		if r.URL.Path != "/Willxup/cpa-usage-keeper/releases/download/"+v+"/version.txt" {
+		if r.URL.Path != "/blackhiden/cpa-usage-keeper/releases/download/"+v+"/version.txt" {
 			t.Fatal(r.URL)
 		}
 		return reply(200, v+"\n"), nil
