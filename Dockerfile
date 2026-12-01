@@ -1,7 +1,5 @@
-# syntax=docker/dockerfile:1
-
-ARG NODE_IMAGE=node:24-alpine3.24
-ARG GO_IMAGE=golang:1.26-alpine3.24
+ARG NODE_IMAGE=node:24.22.1
+ARG GO_IMAGE=golang:1.26.10
 
 FROM ${NODE_IMAGE} AS web-builder
 WORKDIR /app/web
