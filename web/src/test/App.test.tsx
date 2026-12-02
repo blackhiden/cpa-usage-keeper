@@ -34,8 +34,8 @@ vi.mock('../pages/LoginPage', () => ({
   ),
 }));
 vi.mock('../pages/KeyOverviewPage', () => ({
-  KeyOverviewPage: ({ onNavigate }: ComponentProps<typeof import('../pages/KeyOverviewPage').KeyOverviewPage>) => (
-    <button data-navigate onClick={() => onNavigate('/key-analysis')}>Overview</button>
+  KeyOverviewPage: ({ onNavigate, rankingEnabled }: ComponentProps<typeof import('../pages/KeyOverviewPage').KeyOverviewPage>) => (
+    <><span data-viewer-ranking={String(rankingEnabled)} /><button data-navigate onClick={() => onNavigate('/key-analysis')}>Overview</button></>
   ),
 }));
 vi.mock('../pages/KeyRankingPage', () => ({ KeyRankingPage: () => <div>Public leaderboard</div> }));
@@ -89,6 +89,15 @@ describe('App session and navigation', () => {
     await act(async () => session.resolve({ authenticated: true, role, ranking_enabled: enabled }));
     expect(window.location.pathname + window.location.search).toBe(`/cpa${expected}?embed=cpamc`);
     expect(container.textContent).toContain(page);
+  });
+
+  it('keeps the Ranking capability on every API key viewer page', async () => {
+    window.history.replaceState(null, '', '/cpa/key-overview');
+    api.getSession.mockResolvedValue({ authenticated: true, role: 'api_key_viewer' });
+    await act(async () => root.render(<App />));
+    // Local ranking is always available to viewers (PF-03); without this prop
+    // the viewer shell silently drops the Ranking tab from the navbar.
+    expect(container.querySelector('[data-viewer-ranking]')?.getAttribute('data-viewer-ranking')).toBe('true');
   });
 
   it('preserves the embed query through session normalization and viewer navigation', async () => {

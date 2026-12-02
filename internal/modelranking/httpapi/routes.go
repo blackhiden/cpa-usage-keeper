@@ -74,7 +74,7 @@ func RegisterKeyViewerRoutes(router gin.IRoutes, provider ScopedProvider, resolv
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "model_ranking_unavailable"})
 			return
 		}
-	if resolve == nil {
+		if resolve == nil {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
 			return
 		}
@@ -104,7 +104,10 @@ func RegisterKeyViewerRoutes(router gin.IRoutes, provider ScopedProvider, resolv
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_model_ranking_selection"})
 			return
 		}
-		board, err := provider.LeaderboardWithOptions(c.Request.Context(), period, metric, modelranking.LeaderboardOptions{ScopeKey: scope.ScopeKey, Provider: query.Get("provider"), IncludeTrend: true})
+		// The API-key viewer board is wide-scoped: it aggregates the
+		// instance-wide model usage, so the Top spender is counted across every
+		// API key and the viewer board matches the admin (/ranking) board.
+		board, err := provider.LeaderboardWithOptions(c.Request.Context(), period, metric, modelranking.LeaderboardOptions{ScopeKey: "", Provider: query.Get("provider"), IncludeTrend: true})
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "model_ranking_failed"})
 			return

@@ -45,6 +45,12 @@ const formatGeneratedAt = (value: string, language: string): string => {
   return new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short', hour12: false }).format(date);
 };
 
+const MODEL_RANKING_LINK_PERIODS_STORAGE_KEY = 'cpa-usage-keeper-model-ranking-link-periods';
+
+const readLinkedPeriodsPreference = (): boolean => {
+  try { return window.localStorage.getItem(MODEL_RANKING_LINK_PERIODS_STORAGE_KEY) === 'true'; } catch { return false; }
+};
+
 // ModelRankingSection renders its own leaderboard card on /ranking. It owns its
 // period and metric selectors so the API-key leaderboard is never reloaded or
 // reset by a model-period change.
@@ -53,9 +59,7 @@ export function ModelRankingSection({ viewerScope = false, linkedPeriod, onPerio
   const [period, setPeriod] = useState<ModelRankingPeriod>(() => readStoredModelRankingPeriod(resolveStorage()));
   const [metric, setMetric] = useState<ModelRankingMetric>(DEFAULT_METRIC);
   const [provider, setProvider] = useState('');
-  const [periodsLinked, setPeriodsLinked] = useState<boolean>(() => {
-    try { return window.localStorage.getItem('cpa-usage-keeper-model-ranking-link-periods') === 'true'; } catch { return false; }
-  });
+  const [periodsLinked, setPeriodsLinked] = useState<boolean>(readLinkedPeriodsPreference);
   const effectivePeriod = periodsLinked && linkedPeriod ? linkedPeriod : period;
   const { leaderboard, loading, error, refresh } = useModelRankingData({
     enabled: true,
@@ -95,7 +99,7 @@ export function ModelRankingSection({ viewerScope = false, linkedPeriod, onPerio
 
   const handleLinkedChange = useCallback((checked: boolean) => {
     setPeriodsLinked(checked);
-    try { window.localStorage.setItem('cpa-usage-keeper-model-ranking-link-periods', String(checked)); } catch { /* best-effort */ }
+    try { window.localStorage.setItem(MODEL_RANKING_LINK_PERIODS_STORAGE_KEY, String(checked)); } catch { /* best-effort */ }
   }, []);
 
   const providerOptions = useMemo(() => {
@@ -126,7 +130,10 @@ export function ModelRankingSection({ viewerScope = false, linkedPeriod, onPerio
             fullWidth={false}
             dataAttributes={{ 'data-model-ranking-period': period }}
           />
-          {!viewerScope ? <label className={styles.linkPeriods}><input type="checkbox" checked={periodsLinked} onChange={(event) => handleLinkedChange(event.currentTarget.checked)} data-model-ranking-link-periods />{t('model_ranking.link_periods')}</label> : null}
+          {/* Both cards expose the period link control so an admin and an API-key
+              viewer get the same card; it only has an effect when the page
+              passes linkedPeriod. */}
+          <label className={styles.linkPeriods}><input type="checkbox" checked={periodsLinked} onChange={(event) => handleLinkedChange(event.currentTarget.checked)} data-model-ranking-link-periods />{t('model_ranking.link_periods')}</label>
           <Select value={provider} options={providerOptions} onChange={setProvider} ariaLabel={t('model_ranking.provider_filter')} dropdownMinWidth={180} fullWidth={false} dataAttributes={{ 'data-model-ranking-provider-filter': provider || 'all' }} />
           <Select
             value={metric}

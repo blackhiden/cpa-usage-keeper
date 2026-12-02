@@ -1344,7 +1344,7 @@ const resources = {
         trend_unavailable: 'No comparison',
         requests_short: 'requests',
         tokens_short: 'tokens',
-        viewer_scope: 'Scoped to your API key'
+        viewer_scope: 'Instance-wide across all API keys'
       }
     }
   },
@@ -2675,7 +2675,7 @@ const resources = {
         trend_unavailable: '无可比较数据',
         requests_short: '请求',
         tokens_short: '令牌',
-        viewer_scope: '仅显示此 API Key 的用量'
+        viewer_scope: '统计全实例所有 API Key'
       }
     }
   },
@@ -4006,7 +4006,7 @@ const resources = {
         trend_unavailable: '無可比較資料',
         requests_short: '請求',
         tokens_short: 'Token',
-        viewer_scope: '僅顯示此 API Key 的用量'
+        viewer_scope: '統計全執行個體所有 API Key'
       }
     }
   }

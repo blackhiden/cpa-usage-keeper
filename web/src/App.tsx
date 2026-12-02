@@ -225,7 +225,10 @@ function App() {
   } else if (authState === 'unauthenticated') {
     page = <LoginPage loading={submitting} oidcEnabled={oidcLoginEnabled && !isEmbeddedInCPAMC} onOIDCLogin={handleOIDCLogin} adminError={adminLoginErrorKey ? t(adminLoginErrorKey) : ''} apiKeyError={apiKeyLoginError} onPasswordSubmit={handlePasswordLogin} onAPIKeySubmit={handleAPIKeyLogin} />;
   } else if (authRole === 'api_key_viewer') {
+    // Local ranking is always available to viewers (PF-03), so the Ranking tab
+    // and route are part of the session, not an optional client capability.
     const commonProps = {
+      rankingEnabled: true,
       apiKey: sessionAPIKey,
       onNavigate: handleKeyViewerNavigate,
       onAuthRequired: clearSession,

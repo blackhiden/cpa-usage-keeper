@@ -91,8 +91,11 @@ func TestKeyModelRankingRouteScopesFromAuthenticatedViewer(t *testing.T) {
 	if request.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", request.Code, request.Body.String())
 	}
-	if stub.lastOptions.ScopeKey != "sk-viewer123456" {
-		t.Fatalf("scope=%q", stub.lastOptions.ScopeKey)
+	// The viewer board is wide-scoped: the instance-wide Top spender is
+	// resolved across every API key, so the board rows are not narrowed to the
+	// viewer's own slice.
+	if stub.lastOptions.ScopeKey != "" {
+		t.Fatalf("viewer board scope=%q, want wide scope", stub.lastOptions.ScopeKey)
 	}
 	global := httptest.NewRecorder()
 	router.ServeHTTP(global, modelRankingRequest("/api/v1/model-ranking/leaderboards?period=today&metric=total_tokens", viewerToken))
@@ -114,11 +117,8 @@ func TestKeyModelRankingRouteScopesPerViewerAndProviderFilter(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
-	if first.lastOptions.ScopeKey != "sk-viewer123456" || first.lastOptions.Provider != "openai" {
+	if first.lastOptions.ScopeKey != "" || first.lastOptions.Provider != "openai" {
 		t.Fatalf("options=%+v", first.lastOptions)
-	}
-	if first.lastOptions.ScopeKey == "" {
-		t.Fatal("viewer scope must be derived from authenticated session")
 	}
 }
 

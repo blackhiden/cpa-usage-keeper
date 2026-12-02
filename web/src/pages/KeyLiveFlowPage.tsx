@@ -7,12 +7,13 @@ import { LiveFlowPanel } from '@/features/usage/LiveFlowPanel';
 import styles from './KeyLiveFlowPage.module.scss';
 
 interface KeyLiveFlowPageProps {
+  rankingEnabled?: boolean;
   apiKey?: AuthSessionAPIKeySummary;
   onNavigate: (path: KeyViewerPath) => void;
   onAuthRequired?: () => void;
 }
 
-export function KeyLiveFlowPage({ apiKey, onNavigate, onAuthRequired }: KeyLiveFlowPageProps) {
+export function KeyLiveFlowPage({ apiKey, rankingEnabled, onNavigate, onAuthRequired }: KeyLiveFlowPageProps) {
   const { t } = useTranslation();
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -22,6 +23,7 @@ export function KeyLiveFlowPage({ apiKey, onNavigate, onAuthRequired }: KeyLiveF
 
   return (
     <KeyViewerShell
+      rankingEnabled={rankingEnabled}
       activePage="liveflow"
       apiKey={apiKey}
       onNavigate={onNavigate}

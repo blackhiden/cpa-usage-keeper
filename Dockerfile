@@ -1,5 +1,5 @@
 ARG NODE_IMAGE=node:24.22.1
-ARG GO_IMAGE=golang:1.26.10
+ARG GO_IMAGE=golang:1.26.11
 
 FROM ${NODE_IMAGE} AS web-builder
 WORKDIR /app/web
@@ -22,8 +22,6 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    --mount=type=bind,source=go.mod,target=go.mod \
-    --mount=type=bind,source=go.sum,target=go.sum \
     set -eux; \
     go mod download
 COPY cmd/ ./cmd/

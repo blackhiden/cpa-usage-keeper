@@ -123,6 +123,32 @@ describe('ModelRankingSection', () => {
     expect(header?.getAttribute('title')).toContain('across every key');
   });
 
+  // The viewer card must be the same card as /ranking, minus the instance-wide
+  // Top spender scope note: period link control, provider filter, and cost.
+  it('keeps the admin card controls on the viewer card', async () => {
+    await act(async () => root.render(<ModelRankingSection viewerScope linkedPeriod="today" />));
+    expect(container.querySelector('[data-model-ranking-link-periods]')).not.toBeNull();
+    expect(container.querySelector('[data-model-ranking-provider-filter]')).not.toBeNull();
+    expect(container.querySelector('thead')?.textContent).toContain('Estimated cost');
+    expect(container.querySelector('[data-model-ranking-row]')?.textContent).toContain('$0.1250');
+  });
+
+  it('follows the linked key period only while linking is enabled', async () => {
+    const periodTrigger = () => container.querySelector<HTMLButtonElement>('[data-model-ranking-controls] button')!;
+    await act(async () => root.render(<ModelRankingSection viewerScope linkedPeriod="previous_week" />));
+    expect(periodTrigger().textContent).toBe('Today');
+    expect(api.fetchModelRankingLeaderboard).toHaveBeenLastCalledWith('today', 'total_tokens', expect.any(AbortSignal), '', true);
+
+    await act(async () => container.querySelector<HTMLInputElement>('[data-model-ranking-link-periods]')!.click());
+    expect(localStorage.getItem('cpa-usage-keeper-model-ranking-link-periods')).toBe('true');
+    expect(api.fetchModelRankingLeaderboard).toHaveBeenLastCalledWith('previous_week', 'total_tokens', expect.any(AbortSignal), '', true);
+    expect(periodTrigger().textContent).toBe('Last week');
+
+    await act(async () => container.querySelector<HTMLInputElement>('[data-model-ranking-link-periods]')!.click());
+    expect(localStorage.getItem('cpa-usage-keeper-model-ranking-link-periods')).toBe('false');
+    expect(periodTrigger().textContent).toBe('Today');
+  });
+
   it('offers exactly six periods and persists a period change', async () => {
     await render();
     await act(async () => container.querySelector<HTMLButtonElement>('[data-model-ranking-controls] button')!.click());

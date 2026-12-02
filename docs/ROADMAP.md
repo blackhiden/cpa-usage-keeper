@@ -1543,9 +1543,11 @@ one combined value.
 **Resolutions (2026-11-19 expansion):** OQ-MR-1 remains the quantitative
 metrics with `total_tokens` default; OQ-MR-2 now supports a model-level
 `overall` score with model-population explanation; OQ-MR-3 now exposes a
-strictly viewer-scoped card on `/key-ranking` (its Top spender column is
-instance-wide by design, so a viewer reads the real leader rather than their own
-name); OQ-MR-4 uses project `TZ` for
+wide-scoped (instance-wide) model card on `/key-ranking` served by the
+session-authenticated viewer route — its rows and its Top spender are counted
+across every API key, so a viewer (even one with no usage yet) reads the real
+leaders rather than their own name or an empty board; OQ-MR-4 uses project `TZ`
+for
 both rankings; OQ-MR-5 remains every usage event; OQ-MR-6 remains exact `TRIM`
 alias matching.
 
