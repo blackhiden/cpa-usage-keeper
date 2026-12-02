@@ -63,7 +63,12 @@ export interface RankingPageProps {
   onRetryStatus: AsyncAction;
   onRetryMetadata: AsyncAction;
   onRetryLeaderboard: AsyncAction;
-  onUpdateLocalProfile: (participantID: string, profile: LocalRankingProfileRequest) => Promise<LocalRankingProfileResponse>;
+  /**
+   * Optional: the local profile PATCH route is admin-only, so a role that
+   * cannot edit aliases (API key viewer) omits it and the leaderboard renders
+   * read-only avatars. Everything else on the card stays identical.
+   */
+  onUpdateLocalProfile?: (participantID: string, profile: LocalRankingProfileRequest) => Promise<LocalRankingProfileResponse>;
   onPeriodChange: (period: RankingPeriod) => void;
   onMetricChange: (metric: RankingMetric) => void;
 }
@@ -184,7 +189,7 @@ export function RankingPage(props: RankingPageProps) {
   };
 
   const openLocalProfileModal = (entry: RankingLeaderboardEntry) => {
-    if (props.scope !== 'local') return;
+    if (props.scope !== 'local' || !props.onUpdateLocalProfile) return;
     setLocalProfileEntry(entry);
     setLocalProfileAlias(entry.key_alias ?? '');
     setLocalProfileAvatarID(entry.avatar_id);
@@ -198,7 +203,7 @@ export function RankingPage(props: RankingPageProps) {
   };
 
   const saveLocalProfile = async () => {
-    if (!localProfileEntry || localProfileSaving) return;
+    if (!localProfileEntry || localProfileSaving || !props.onUpdateLocalProfile) return;
     setLocalProfileSaving(true);
     setLocalProfileError(null);
     try {
@@ -349,7 +354,7 @@ export function RankingPage(props: RankingPageProps) {
         status={props.status}
         statusLoading={props.statusLoading}
         onOpenProfile={openProfileModal}
-        onEditLocalProfile={openLocalProfileModal}
+        onEditLocalProfile={props.onUpdateLocalProfile ? openLocalProfileModal : undefined}
         onPeriodChange={props.onPeriodChange}
         onMetricChange={props.onMetricChange}
         scope={props.scope}
@@ -660,7 +665,7 @@ interface LeaderboardCardProps {
   status: RankingStatusResponse | null;
   statusLoading: boolean;
   onOpenProfile: () => void;
-  onEditLocalProfile: (entry: RankingLeaderboardEntry) => void;
+  onEditLocalProfile?: (entry: RankingLeaderboardEntry) => void;
   onPeriodChange: (period: RankingPeriod) => void;
   onMetricChange: (metric: RankingMetric) => void;
   t: Translate;

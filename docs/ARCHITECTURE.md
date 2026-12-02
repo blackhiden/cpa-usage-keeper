@@ -399,9 +399,9 @@ Key invariants:
   the scoped rollup slices, labels resolved through `cpa_api_keys`), and scoped
   read caching) plus
   `internal/modelranking/httpapi/` registering global admin and own-key viewer
-  routes. The attribution is deliberately not narrowed to the caller's scope: the
-  ranked rows and every value column stay session-scoped for a viewer, while the
-  top spender is resolved across all keys so the column names the real leader.
+  routes. The viewer board is wide-scoped (instance-wide), so its ranked rows and
+  every value column are the instance totals, and the top spender is resolved
+  across all keys so the column names the real leader.
   `internal/repository/model_ranking_rollup.go` owns the additive
   `model_ranking_period_stats` and checkpoint read/write path; the existing
   serial usage aggregation runner shares its event pages when cursors align and
@@ -410,6 +410,21 @@ Key invariants:
   cost availability. `web/src/features/model-ranking/` renders cards on both
   `/ranking` and `/key-ranking`; viewer scope is derived from the session and
   never supplied by the browser. API-key ranking calendars use project `TZ`.
+- **Ranking page parity (`/ranking` ↔ `/key-ranking`).** Both routes render the
+  same pair of cards: `web/src/features/ranking/RankingPage.tsx`
+  (`RankingPage` + `RankingLeaderboardResults`) fed by
+  `useLocalRankingData`, followed by `ModelRankingSection`. `UsagePage` feeds
+  them from `/ranking/local/leaderboards` and `/model-ranking/leaderboards`;
+  `KeyRankingPage` feeds the same components from
+  `/key-ranking/local/leaderboards` and `/key-model-ranking/leaderboards` (the
+  wide-scoped viewer model board API). `RankingPage.onUpdateLocalProfile` is optional and
+  omitted by the viewer page, because `PATCH /ranking/local/profiles/:id` is
+  registered only on `adminProtected`; the card then renders read-only avatars
+  and rows, so the viewer sees the identical table without a dead control. The
+  API-key viewer shell defaults `rankingEnabled` to `true` (local ranking is
+  always available, PF-03) and `App.tsx` passes
+  `rankingEnabled: true` to every viewer page, so the **Ranking** tab is always
+  part of the viewer navbar and `/key-ranking` is a normal viewer route.
   A saved period timezone is compared by name **and** UTC offset, so a changed
   container zone also invalidates the snapshots: the read path rebuilds the
   window it is asked for (today, yesterday, or the current month), while a

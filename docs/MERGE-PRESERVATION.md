@@ -206,11 +206,21 @@ into the UI. No scope toggle may be reintroduced.
   `rankinghttpapi.RegisterKeyViewerLocalRoutes` stay mounted; community
   `RegisterRoutes` / `RegisterKeyViewerRoutes` stay intentionally commented out.
 - **Display:** CPA-provided key names → user aliases → masked keys (see PF-07).
+- **Viewer navigation (must survive):** the API-key viewer navbar keeps the
+  **Ranking** entry and `/key-ranking` stays a normal viewer route.
+  `web/src/features/key-viewer/KeyViewerShell.tsx` resolves
+  `rankingEnabled = true` by default, `web/src/App.tsx` passes
+  `rankingEnabled: true` in the viewer `commonProps`, and every viewer page
+  forwards it to the shell. A merge must not reintroduce a `false` default or
+  drop the prop, because that silently removes the Ranking tab from the viewer
+  navigation.
 - **Invariants:** no `handleRankingScopeChange`; local ranking remains available
   to viewers; a period-zone change invalidates snapshots and rebuilds only the
   requested window (see `SPECIFICATION.md` §6.6).
-- **Documentation:** `session.md`, `CHANGELOG.md`, `ARCHITECTURE.md` §3.
-- **Verification:** §5.3; `go test ./internal/ranking/... -race -count=1`.
+- **Documentation:** `session.md`, `CHANGELOG.md`, `ARCHITECTURE.md` §3/§7,
+  `SPECIFICATION.md` UC-14/§6.6.
+- **Verification:** §5.3; `go test ./internal/ranking/... -race -count=1`,
+  `npx vitest run src/pages/test/KeyRankingPage.test.tsx`.
 
 ### PF-04 — Live Flow Visualization + History
 
@@ -420,8 +430,9 @@ bounded failure reason. Configuration lives in `/settings` → **Admin Settings*
 **Introduced:** Phase 2.25 (November 2026)
 
 **Protected contract:** `/ranking` keeps a second, model-ranking leaderboard over
-six periods and seven quantitative metrics; `/key-ranking` keeps a strictly
-viewer-scoped model card. The API-key leaderboard must keep working unchanged.
+six periods and seven quantitative metrics; `/key-ranking` keeps a wide-scoped
+model card (instance-wide board with the instance-wide Top spender) served by the
+viewer route. The API-key leaderboard must keep working unchanged.
 
 - **Backend:** `internal/modelranking/`, `internal/modelranking/httpapi/`,
   `internal/repository/model_ranking.go`, `internal/repository/model_ranking_rollup.go`,
@@ -437,7 +448,11 @@ viewer-scoped model card. The API-key leaderboard must keep working unchanged.
   `GET /api/v1/key-model-ranking/leaderboards`, with `Cache-Control: no-store`,
   `400 invalid_model_ranking_selection`, `503 model_ranking_unavailable`
 - **Mount points:** `<ModelRankingSection />` immediately after `<RankingPage />`
-  in `web/src/pages/UsagePage.tsx`; viewer card in `web/src/pages/KeyRankingPage.tsx`
+  in `web/src/pages/UsagePage.tsx`; the same pair is mounted in
+  `web/src/pages/KeyRankingPage.tsx` through the shared `RankingPage` component
+  (wide-scoped viewer model card with `linkedPeriod` shared with the API-key card).
+  `/key-ranking` must keep rendering that same view — do not replace it with a
+  bespoke reduced card.
 - **Wiring:** `modelrankinghttpapi.RegisterRoutes(adminProtected, ...)` and
   `modelrankinghttpapi.RegisterKeyViewerRoutes(...)` in `internal/api/router.go`;
   `modelranking.NewService` in `internal/app/app.go`
@@ -478,12 +493,10 @@ leader rule, or exposing the raw key requires §1.
   (`model_ranking_period_stats.scope_key <> ''`, reader pool). Global rows are
   never read; no new table, migration, or backfill may be added for this column.
 - **Attribution scope (must survive):** the leader is always chosen from **every**
-  key, never narrowed to the caller's scope. A viewer-scoped board keeps its rows,
-  values, providers, cost, and trend restricted to the viewer's API group, but the
-  Top spender column must still name the key that actually leads the model across
-  the instance — otherwise the viewer only ever reads their own name. The viewer
-  board therefore calls the spender aggregate with an empty scope while the
-  ranked rows keep `LeaderboardOptions.ScopeKey`.
+  key, never narrowed to the caller's scope; the spender aggregate runs with an
+  empty scope. The API-key viewer board is wide-scoped (instance-wide), so its
+  rows, values, providers, cost, and trend are the instance totals and the Top
+  spender column names the key that actually leads the model across the instance.
 - **Failure behavior:** an attribution read error fails the request instead of
   serving a silently unlabeled board.
 - **Frontend:** `web/src/features/model-ranking/ModelRankingSection.tsx`
@@ -540,6 +553,20 @@ need_no_grep web/src/pages/UsagePage.tsx 'handleRankingScopeChange'
 need_no_grep web/src/pages/KeyRankingPage.tsx 'handleRankingScopeChange'
 need_grep internal/api/router.go 'rankinghttpapi.RegisterLocalRoutes'
 need_grep internal/api/router.go 'rankinghttpapi.RegisterKeyViewerLocalRoutes'
+# Viewer Ranking entry: the shell defaults on, App passes it, every viewer page forwards it.
+need_grep web/src/features/key-viewer/KeyViewerShell.tsx 'rankingEnabled = true'
+need_grep web/src/App.tsx 'rankingEnabled: true'
+for page in KeyOverviewPage KeyAnalysisPage KeyRankingPage KeyEventsPage KeyLiveFlowPage KeyModelsPage; do
+  need_grep "web/src/pages/${page}.tsx" 'KeyViewerShell'
+done
+need_grep web/src/pages/KeyEventsPage.tsx 'rankingEnabled={rankingEnabled}'
+need_grep web/src/pages/KeyLiveFlowPage.tsx 'rankingEnabled={rankingEnabled}'
+need_grep web/src/pages/KeyModelsPage.tsx 'rankingEnabled={rankingEnabled}'
+# /key-ranking renders the same view as /ranking (shared card + model card).
+need_grep web/src/pages/KeyRankingPage.tsx '@/features/ranking/RankingPage'
+need_grep web/src/pages/KeyRankingPage.tsx 'ModelRankingSection'
+need_grep web/src/pages/KeyRankingPage.tsx 'fetchKeyLocalRankingLeaderboard'
+need_grep web/src/features/ranking/RankingPage.tsx 'onUpdateLocalProfile?:'
 
 # PF-04 — Live Flow Visualization + History
 need_file internal/api/live_flow.go; need_file internal/liveflow/period.go
@@ -610,6 +637,8 @@ need_grep internal/modelranking/service.go 'modelRankingSpenderDimensions'
 need_grep internal/modelranking/service.go 'modelRankingSpenderOutranks'
 # Attribution must stay instance-wide even on the viewer card.
 need_grep internal/modelranking/service.go 'ListModelRankingSpenders(ctx, db, string(window.Kind), window.Key, "", options.Provider, models)'
+# The viewer board itself is wide-scoped: no scope narrowing on the viewer route.
+need_grep internal/modelranking/httpapi/routes.go 'LeaderboardOptions{ScopeKey: "", Provider: query.Get("provider"), IncludeTrend: true}'
 need_grep web/src/features/model-ranking/ModelRankingSection.tsx 'data-model-ranking-top-spender'
 need_grep web/src/i18n/index.ts 'top_spender_hint'
 
@@ -628,7 +657,7 @@ go test ./internal/ranking/... -race -count=1
 go test ./internal/liveflow/... ./internal/repository/test -run 'TestListLiveFlowModels|TestListModelRankingSpenders' -count=1
 go test ./internal/modelranking/... ./internal/repository/... -count=1
 go test ./internal/telegram/... ./internal/adminsettings/... ./internal/modeltest/... -count=1
-npm --prefix ./web run test -- src/features/model-ranking src/features/live-flow src/features/usage src/pages/test/UsagePageProviderNavigation.test.tsx src/i18n/test/modelRankingTranslations.test.ts
+npm --prefix ./web run test -- src/features/model-ranking src/features/live-flow src/features/usage src/pages/test/KeyRankingPage.test.tsx src/pages/test/UsagePageProviderNavigation.test.tsx src/i18n/test/modelRankingTranslations.test.ts
 make verify
 ```
 
@@ -700,6 +729,19 @@ Stop and request maintainer confirmation. Do not guess, do not choose “ours”
 
 ## 8. Revision history
 
+- **2026-12-02 — Wide-scoped viewer Model Ranking board.** The viewer Model
+  Ranking board on `/key-ranking` is now wide-scoped (instance-wide): the viewer
+  route serves the same board as `/ranking` and its Top spender is counted across
+  every API key. PF-10/PF-11 records, `SPECIFICATION.md` UC-9b/UC-14/§6.6,
+  `ARCHITECTURE.md` §7, and the §5 PF-11 gate were updated; the merge gate now
+  also asserts the viewer route passes an empty board scope.
+- **2026-12-02 — `/key-ranking` parity + viewer Ranking entry.** `/key-ranking`
+  now renders the same `RankingPage` + `ModelRankingSection` pair as `/ranking`
+  (shared components, viewer-scoped routes, read-only profile avatars) instead
+  of a reduced bespoke card, and the API-key viewer navbar again lists
+  **Ranking** (`KeyViewerShell` defaults `rankingEnabled` to `true`, `App.tsx`
+  passes it to every viewer page, and every viewer page forwards it). Added the
+  PF-03 viewer-navigation invariant plus gate checks; no behavior was removed.
 - **2026-11-23 — Feature-loss-proof format.** Converted the prose policy into a
   stable-ID manifest: fork-owned banner, completeness index, mandatory record
   template, one consolidated merge gate, targeted behavior tests, and an explicit

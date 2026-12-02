@@ -48,12 +48,13 @@ const loadColumnSettings = (): {
 };
 
 export interface KeyEventsPageProps {
+  rankingEnabled?: boolean;
   apiKey?: AuthSessionAPIKeySummary;
   onNavigate: (path: KeyViewerPath) => void;
   onAuthRequired?: () => void;
 }
 
-export function KeyEventsPage({ apiKey, onNavigate, onAuthRequired }: KeyEventsPageProps) {
+export function KeyEventsPage({ apiKey, rankingEnabled, onNavigate, onAuthRequired }: KeyEventsPageProps) {
   const { t } = useTranslation();
   const [timeRangeState, setTimeRangeState] = useState<StoredUsageRangeState>(loadTimeRange);
   const { range: timeRange, customRange } = timeRangeState;
@@ -276,6 +277,7 @@ export function KeyEventsPage({ apiKey, onNavigate, onAuthRequired }: KeyEventsP
 
   return (
     <KeyViewerShell
+      rankingEnabled={rankingEnabled}
       activePage="events"
       apiKey={apiKey}
       loading={eventsLoading}

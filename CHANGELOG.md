@@ -4,6 +4,34 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Model Ranking board on `/key-ranking` is wide-scoped for API-key viewers.**
+  When logged in via an API key, the Model Ranking board is now wide-scoped
+  (instance-wide), so the **top spender** is counted across all API key users and
+  names the key that actually leads each model — the same board values the
+  administrator sees on `/ranking`. Previously the viewer board rows stayed
+  session-scoped, so a viewer whose key had no usage saw an empty Model Ranking
+  board. The viewer route now serves the wide board
+  (`GET /api/v1/key-model-ranking/leaderboards` → instance-wide scope) while
+  still authenticating the viewer session; the API-key leaderboard card itself
+  stays scoped to the viewer's own key.
+
+- **`/key-ranking` now matches `/ranking`, and the viewer Ranking tab is back.**
+  The API-key viewer page rendered a reduced bespoke card, so its two ranking
+  cards looked different from the admin page. `/key-ranking` now mounts the same
+  `RankingPage` + `ModelRankingSection` pair as `/ranking` — identical metric and
+  period selectors, podium/table columns, stale badge, loading/empty/error
+  states, and the same period-link control — fed from the viewer-scoped routes
+  (`/key-ranking/local/leaderboards`, `/key-model-ranking/leaderboards`). The
+  only role difference is that the viewer card omits the local profile editor,
+  because `PATCH /ranking/local/profiles/:id` is an admin route; the podium and
+  table stay read-only instead of showing a control that would 403. The
+  **Ranking** navbar entry also came back: `KeyViewerShell` had defaulted
+  `rankingEnabled` to `false` and three viewer pages never forwarded the prop,
+  which silently dropped the tab for API-key viewers. The shell now defaults it
+  to `true` (local ranking is always available, `PF-03`), `App.tsx` passes it to
+  every viewer page, and every page forwards it to the shell. Verified with the
+  full frontend suite (259 files, 2218 passed / 2 skipped), lint, typecheck, and
+  the `docs/MERGE-PRESERVATION.md` §5 merge gate.
 
 ### Merged from Upstream
 

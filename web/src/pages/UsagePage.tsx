@@ -2216,6 +2216,9 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
                 />
                 {/* Model Ranking owns its selectors; the API-key card is independent. */}
                 <ModelRankingSection linkedPeriod={rankingPeriod} onPeriodChange={(period) => {
+                  // ModelRankingSection already persisted the selection; the
+                  // parent only mirrors it into the API-key card when the
+                  // shared link checkbox is on.
                   try {
                   if (window.localStorage.getItem('cpa-usage-keeper-model-ranking-link-periods') === 'true' && (period === 'today' || period === 'yesterday' || period === 'current_month' || period === 'previous_month')) setRankingPeriod(period);
                   } catch { /* persistence is best-effort */ }

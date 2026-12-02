@@ -18,6 +18,7 @@ const KEY_VIEWER_PAGE_LABEL_KEYS: Record<KeyViewerPage, string> = {
 };
 
 export interface KeyViewerPageProps {
+  /** Defaults to enabled: local ranking ships on for every API key viewer. */
   rankingEnabled?: boolean;
   apiKey?: AuthSessionAPIKeySummary;
   onNavigate: (path: KeyViewerPath) => void;
@@ -36,7 +37,10 @@ interface KeyViewerShellProps extends KeyViewerPageProps {
 
 export function KeyViewerShell({
   activePage,
-  rankingEnabled = false,
+  // Local ranking is always on for viewers (docs/MERGE-PRESERVATION.md PF-03),
+  // so the Ranking tab is part of the default viewer navigation. Only an
+  // explicit `false` hides it.
+  rankingEnabled = true,
   apiKey,
   loading = false,
   filters,

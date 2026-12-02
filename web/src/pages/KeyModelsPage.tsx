@@ -6,18 +6,20 @@ import { ModelCatalog, type ModelCatalogHandle } from '@/components/usage/models
 import { useModelCatalogData } from '@/components/usage/models/useModelCatalogData';
 
 interface KeyModelsPageProps {
+  rankingEnabled?: boolean;
   apiKey?: AuthSessionAPIKeySummary;
   onNavigate: (path: KeyViewerPath) => void;
   onAuthRequired?: () => void;
 }
 
-export function KeyModelsPage({ apiKey, onNavigate, onAuthRequired }: KeyModelsPageProps) {
+export function KeyModelsPage({ apiKey, rankingEnabled, onNavigate, onAuthRequired }: KeyModelsPageProps) {
   const catalog = useModelCatalogData({ onAuthRequired });
   const catalogRef = useRef<ModelCatalogHandle | null>(null);
   const refresh = useCallback(() => void catalogRef.current?.refresh(), []);
 
   return (
     <KeyViewerShell
+      rankingEnabled={rankingEnabled}
       activePage="models"
       apiKey={apiKey}
       loading={catalog.loading && !catalog.loaded}

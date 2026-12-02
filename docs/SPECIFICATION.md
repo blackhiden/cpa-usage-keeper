@@ -155,17 +155,17 @@ keys that are synchronized from CPA itself.
   an unavailable state, a model-population overall score, previous-period
   trends, an optional period-link control, and the top-spending API key per
   model.
-- **UC-9b — Viewer-scoped model ranking.** As an API-key viewer, I open
-  `/key-ranking` and see a model leaderboard derived only from my authenticated
-  session's API group. The server derives the scope from the session-bound CPA
-  key; client-provided API key IDs or scope fields are rejected and the global
-  admin route is forbidden to viewers. The viewer card supports the same
-  quantitative metrics, overall score, provider filter, trend, and cost state,
-  and never exposes another key's model totals: row values, providers, cost, and
-  trend stay scoped to my API group. The **Top spender** column is the exception
-  the scope demands — it names the API key that genuinely leads each model across
-  the whole instance, so a viewer sees the real leader instead of always reading
-  their own name.
+- **UC-9b — Wide-scoped model ranking for API-key viewers.** As an API-key
+  viewer, I open `/key-ranking` and see the same model leaderboard an
+  administrator sees on `/ranking`: a **wide-scoped, instance-wide** board. The
+  server authenticates my session and forbids the global admin route to viewers;
+  client-provided API key IDs or scope fields are rejected. The viewer card
+  supports the same quantitative metrics, overall score, provider filter, trend,
+  and cost state, and its rows, providers, cost, and trend are the instance
+  totals. The **Top spender** column is therefore counted across every API key
+  user — it names the key that genuinely leads each model across the whole
+  instance, so a viewer who has never sent a request still sees the ranked models
+  with the real leaders instead of an empty board or their own name.
 - **UC-10 — Stay current.** As an admin, I see a notification when a newer
   release is available (hidden for dev builds).
 - **UC-11 — Data safety.** As an admin, daily backups and the 90-day →
@@ -188,10 +188,17 @@ keys that are synchronized from CPA itself.
 - **UC-13 — View my usage.** As a key holder, I authenticate with my CPA API
   key and see overview, realtime activity, and analysis statistics scoped
   strictly to my key.
-- **UC-14 — Local ranking.** As a key holder, I view local API key ranking to
-  compare my usage against other keys in the same Keeper instance. I can edit
-  my key's display alias for the ranking leaderboard. Local ranking is always
-  enabled when available.
+- **UC-14 — Local ranking.** As a key holder, I open **Ranking** in my viewer
+  navigation and get the same view as the administrator's `/ranking` tab: the
+  local API-key leaderboard card (metric and period selectors, podium, table,
+  score explanation, stale badge, and the loading/empty/error states) followed by
+  the model-ranking card. The two pages share the same components and layout; the
+  viewer page only differs in its data source (`/key-ranking/local/leaderboards`
+  and the wide-scoped viewer model card at `/key-model-ranking/leaderboards`) and
+  in that it cannot edit ranking profiles,
+  because `PATCH /ranking/local/profiles/:id` is an administrator route. Local
+  ranking is always enabled when available, so the Ranking entry is part of the
+  viewer navigation by default.
 - **UC-15 — Request events.** As a key holder, I browse my own request events
   with filters (time range, model, provider, status), inspect event details,
   download request logs when enabled, and export my events to CSV or JSON.
@@ -402,6 +409,23 @@ Viewer endpoints are rate-limited per viewer session. Request events, provider g
   is absent after startup or a schema migration, the first matching leaderboard
   read builds that window before returning, so current usage does not appear as
   an empty board while waiting for the background interval.
+- **`/ranking` and `/key-ranking` render the same view.** Both pages mount the
+  same `RankingPage` API-key card and the same `ModelRankingSection` card in the
+  same order, with identical selectors, metrics, periods, podium/table columns,
+  stale badge, and loading/empty/error states. They differ only in scope and
+  route: the admin tab reads `GET /api/v1/ranking/local/leaderboards` and the
+  administrator model card, while the viewer page reads
+  `GET /api/v1/key-ranking/local/leaderboards` (key viewer middleware) and
+  `GET /api/v1/key-model-ranking/leaderboards` (session-authenticated,
+  wide-scoped instance board). The viewer model board is wide-scoped, so its rows,
+  values, providers, cost, and trend match the administrator board and its Top
+  spender is counted across every API key. The
+  viewer page omits the local profile editor because
+  `PATCH /api/v1/ranking/local/profiles/:id` exists only on the administrator
+  route group; the podium and table stay read-only there instead of offering a
+  control that would fail with 403. Because local ranking is always enabled when
+  available, the **Ranking** entry is part of the API-key viewer navigation by
+  default and `/key-ranking` is a normal viewer route.
 - **Period-zone changes invalidate local snapshots.** When the saved period
   timezone name or UTC offset no longer matches the running configuration, every
   snapshot is cleared. The next current-month read rebuilds the current month
@@ -422,9 +446,11 @@ Viewer endpoints are rate-limited per viewer session. Request events, provider g
   tie-break. The aggregate reads only the API-key-scoped rollup slices of the
   ranked models (`model_ranking_period_stats.scope_key <> ''`) and never the
   global rows, which duplicate them without a key identity, but it is never
-  narrowed to one key: the top spender is the instance-wide leader of the model,
-  so a viewer-scoped board also names the key that actually leads each of its
-  rows. The label resolves through `cpa_api_keys` in the API-key ranking order
+  narrowed to one key: the top spender is the instance-wide leader of the model.
+  For an API-key viewer the Model Ranking board is wide-scoped, so its rows and
+  value columns are the instance totals and the column names the key that
+  actually leads the model. The label resolves through `cpa_api_keys` in the
+  API-key ranking order
   (CPA key name → operator alias → masked key); an unknown key renders masked,
   never raw. The provider filter also narrows the attribution, and a failed
   attribution read fails the request instead of serving a silently wrong name.
