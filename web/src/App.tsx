@@ -12,6 +12,7 @@ import { KeyEventsPage } from './pages/KeyEventsPage';
 import { KeyLiveFlowPage } from './pages/KeyLiveFlowPage';
 import { KeyOverviewPage } from './pages/KeyOverviewPage';
 import { KeyModelsPage } from './pages/KeyModelsPage';
+import { useFirstRevealRegistry } from './components/usage/FirstRevealMotion';
 import { LoginBackdrop, LoginPage } from './pages/LoginPage';
 import { UsagePage } from './pages/UsagePage';
 import { ProviderDetailPage } from './pages/ProviderDetailPage';
@@ -73,16 +74,19 @@ function App() {
   const [submitting, setSubmitting] = useState(false);
   const [oidcLoginEnabled, setOIDCLoginEnabled] = useState(false);
   const clearUsageStats = useUsageStatsStore((state) => state.clearUsageStats);
+  const keyViewerFirstRevealRegistry = useFirstRevealRegistry();
+  const resetKeyViewerFirstReveal = keyViewerFirstRevealRegistry.reset;
   const isEmbeddedInCPAMC = isCPAMCEmbed();
 
   const clearSession = useCallback(() => {
     clearEmbedSessionToken();
     clearUsageStats();
+    resetKeyViewerFirstReveal();
     setAuthState('unauthenticated');
     setAuthRole(null);
     setRankingEnabled(false);
     setSessionAPIKey(undefined);
-  }, [clearUsageStats]);
+  }, [clearUsageStats, resetKeyViewerFirstReveal]);
 
   const applySession = useCallback((session: Awaited<ReturnType<typeof getSession>>) => {
     setOIDCLoginEnabled(Boolean(session.oidc_login_enabled));
@@ -263,6 +267,10 @@ function App() {
         page = <KeyOverviewPage {...commonProps} page="overview" />;
         break;
     }
+    const viewerProps = { rankingEnabled, apiKey: sessionAPIKey, onNavigate: handleKeyViewerNavigate, onAuthRequired: clearSession };
+    page = rankingEnabled && keyViewerPath === '/key-ranking' ? <KeyRankingPage {...viewerProps} />
+      : keyViewerPath === '/key-analysis' ? <KeyAnalysisPage {...viewerProps} />
+      : <KeyOverviewPage page={keyViewerPath === '/key-realtime' ? 'realtime' : 'overview'} firstRevealRegistry={keyViewerFirstRevealRegistry} {...viewerProps} />;
   } else {
     const currentPath = stripAppBasePath(window.location.pathname, window.__APP_BASE_PATH__) ?? '/';
     const providerId = resolveProviderDetailIdFromPath(currentPath);
