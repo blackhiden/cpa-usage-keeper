@@ -1945,28 +1945,12 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
     ready: credentialsData.credentialRows.some((row) => !row.quotaLoading && !row.quotaError && row.refreshStatus !== 'queued' && row.refreshStatus !== 'running' && row.displayQuotas.length > 0),
     lockSignature: credentialsRevealLockSignature,
   });
-  const aiProviderHealthFirstReveal = useFirstRevealGate({
-    registry: firstRevealRegistry,
-    scopeKey: 'ai-provider:health',
-    enabled: activeTab === 'ai-provider',
-    ready: !credentialsData.loading && credentialsData.aiProviderRows.length > 0,
-    lockSignature: JSON.stringify([
-      credentialsData.aiProviderProviderFilter,
-      credentialsData.aiProviderPage,
-      credentialsData.aiProviderPageSize,
-      credentialsData.aiProviderSort,
-      credentialsData.aiProviderActiveOnly,
-      credentialsData.aiProviderViewMode,
-    ]),
-  });
   const credentialsFirstRevealValue = useMemo(
     () => ({ healthFirstReveal: credentialsHealthFirstReveal, quotaFirstReveal: credentialsQuotaFirstReveal }),
     [credentialsHealthFirstReveal, credentialsQuotaFirstReveal],
   );
-  const aiProviderFirstRevealValue = useMemo(
-    () => ({ healthFirstReveal: aiProviderHealthFirstReveal, quotaFirstReveal: false }),
-    [aiProviderHealthFirstReveal],
-  );
+  // /ai-provider renders the protected ProviderSummarySection (PF-06), which has
+  // no first-reveal consumer, so no ai-provider reveal gate is registered here.
   const reserveDailyAverageCard = isDailyAverageRange({
     range: timeRange,
     customUnit: customRange?.unit,

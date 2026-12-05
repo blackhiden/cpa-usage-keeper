@@ -191,7 +191,7 @@ describe('UsagePage section-enter coordination and tab re-entry keys', () => {
     });
   });
 
-  it('remounts CredentialProviderFilterBar across credentials and ai-provider tabs while preserving it on in-tab filter clicks', async () => {
+  it('remounts CredentialProviderFilterBar across credentials tab re-entry while preserving it on in-tab filter clicks', async () => {
     window.history.replaceState(null, '', '/cpa/credentials');
     await act(async () => root.render(<UsagePage />));
 
@@ -206,16 +206,15 @@ describe('UsagePage section-enter coordination and tab re-entry keys', () => {
     await act(async () => claudeFilter!.click());
     expect(container.querySelector('[role="toolbar"]')).toBe(credentialsToolbar);
 
+    // PF-06 keeps the provider filter bar on the credentials tab only, so the
+    // protected /ai-provider grouped table renders without it.
     await navigate('ai-provider');
-    const aiProviderToolbar = container.querySelector<HTMLElement>('[role="toolbar"]')!;
-    expect(aiProviderToolbar).not.toBeNull();
-    expect(aiProviderToolbar).not.toBe(credentialsToolbar);
-    expect(aiProviderToolbar.classList.contains(credentialStyles.credentialFilterBarEnter)).toBe(true);
+    expect(container.querySelector('[role="toolbar"]')).toBeNull();
 
     await navigate('credentials');
     const reenteredCredentialsToolbar = container.querySelector<HTMLElement>('[role="toolbar"]')!;
     expect(reenteredCredentialsToolbar).not.toBeNull();
-    expect(reenteredCredentialsToolbar).not.toBe(aiProviderToolbar);
+    expect(reenteredCredentialsToolbar).not.toBe(credentialsToolbar);
     expect(reenteredCredentialsToolbar.classList.contains(credentialStyles.credentialFilterBarEnter)).toBe(true);
   });
 

@@ -260,17 +260,13 @@ function App() {
         break;
 
       case '/key-realtime':
-        page = <KeyOverviewPage {...commonProps} page="realtime" />;
+        page = <KeyOverviewPage {...commonProps} page="realtime" firstRevealRegistry={keyViewerFirstRevealRegistry} />;
         break;
 
       default:
-        page = <KeyOverviewPage {...commonProps} page="overview" />;
+        page = <KeyOverviewPage {...commonProps} page="overview" firstRevealRegistry={keyViewerFirstRevealRegistry} />;
         break;
     }
-    const viewerProps = { rankingEnabled, apiKey: sessionAPIKey, onNavigate: handleKeyViewerNavigate, onAuthRequired: clearSession };
-    page = rankingEnabled && keyViewerPath === '/key-ranking' ? <KeyRankingPage {...viewerProps} />
-      : keyViewerPath === '/key-analysis' ? <KeyAnalysisPage {...viewerProps} />
-      : <KeyOverviewPage page={keyViewerPath === '/key-realtime' ? 'realtime' : 'overview'} firstRevealRegistry={keyViewerFirstRevealRegistry} {...viewerProps} />;
   } else {
     const currentPath = stripAppBasePath(window.location.pathname, window.__APP_BASE_PATH__) ?? '/';
     const providerId = resolveProviderDetailIdFromPath(currentPath);
