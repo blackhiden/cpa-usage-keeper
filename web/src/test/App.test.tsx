@@ -40,6 +40,9 @@ vi.mock('../pages/KeyOverviewPage', () => ({
 }));
 vi.mock('../pages/KeyRankingPage', () => ({ KeyRankingPage: () => <div>Public leaderboard</div> }));
 vi.mock('../pages/KeyAnalysisPage', () => ({ KeyAnalysisPage: () => <div>Analysis</div> }));
+vi.mock('../pages/KeyEventsPage', () => ({ KeyEventsPage: () => <div>Request events page</div> }));
+vi.mock('../pages/KeyLiveFlowPage', () => ({ KeyLiveFlowPage: () => <div>Live flow page</div> }));
+vi.mock('../pages/KeyModelsPage', () => ({ KeyModelsPage: () => <div>Models page</div> }));
 
 describe('App session and navigation', () => {
   let container: HTMLDivElement;
@@ -98,6 +101,21 @@ describe('App session and navigation', () => {
     // Local ranking is always available to viewers (PF-03); without this prop
     // the viewer shell silently drops the Ranking tab from the navbar.
     expect(container.querySelector('[data-viewer-ranking]')?.getAttribute('data-viewer-ranking')).toBe('true');
+  });
+
+  it.each([
+    ['/key-events', 'Request events page'],
+    ['/key-live-flow', 'Live flow page'],
+    ['/models', 'Models page'],
+  ] as const)('renders the %s viewer page instead of falling back to Overview', async (path, expected) => {
+    window.history.replaceState(null, '', `/cpa${path}`);
+    api.getSession.mockResolvedValue({ authenticated: true, role: 'api_key_viewer', ranking_enabled: true });
+    await act(async () => root.render(<App />));
+    expect(window.location.pathname).toBe(`/cpa${path}`);
+    expect(container.textContent).toContain(expected);
+    // A leftover fallback chain used to overwrite the route switch, so every
+    // viewer route outside ranking/analysis/realtime rendered Overview.
+    expect(container.textContent).not.toContain('Overview');
   });
 
   it('preserves the embed query through session normalization and viewer navigation', async () => {

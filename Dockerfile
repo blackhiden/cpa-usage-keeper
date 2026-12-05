@@ -33,6 +33,10 @@ ARG APP_COMMIT=unknown
 ARG BUILD_DATE=1992-03-22
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
+    set -eux; \
+    go test -gcflags="-e" -run=^$ ./...
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
         set -eux; \
         CGO_ENABLED=1 \
         GOOS=linux \

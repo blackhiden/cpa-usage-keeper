@@ -278,15 +278,22 @@ replaced by the admin dashboard or a flat upstream viewer page.
 - **Router:** `registerKeyRequestEventsRoute` stays on `keyViewerProtected`
 - **Frontend:** `web/src/features/key-viewer/KeyViewerShell.tsx`,
   `web/src/features/key-viewer/navigation.ts`, `web/src/pages/KeyEventsPage.tsx`,
-  `web/src/pages/KeyLiveFlowPage.tsx`, `web/src/pages/KeyRankingPage.tsx`
+  `web/src/pages/KeyLiveFlowPage.tsx`, `web/src/pages/KeyModelsPage.tsx`,
+  `web/src/pages/KeyRankingPage.tsx`, and the viewer route switch in
+  `web/src/App.tsx`
   (the former `web/src/pages/KeyViewerPage.tsx` no longer exists — do not restore
   that stale path).
 - **Invariants:** viewer scope is session-derived; cross-key event access is 404;
   viewer endpoints are rate-limited; Live Flow is a global metadata view with a
-  privacy notice.
+  privacy notice. The viewer page is chosen by exactly one
+  `switch (keyViewerPath)` in `web/src/App.tsx`; no second `page = ... ? ... : ...`
+  fallback chain may reassign `page`, because a chain that only knows
+  ranking/analysis/realtime silently renders Overview for `/key-events`,
+  `/key-live-flow`, and `/models`.
 - **Documentation:** `SPECIFICATION.md` UC-13/15/16, `docs/PHASE_2_19_PLAN.md`,
   `session.md`.
-- **Verification:** §5.5; `go test ./internal/api/test/ -run 'TestAPIKeyViewer' -count=1`.
+- **Verification:** §5.5; `go test ./internal/api/test/ -run 'TestAPIKeyViewer' -count=1`,
+  `npm --prefix ./web run test -- src/test/App.test.tsx`.
 
 ### PF-06 — AI Provider Table Redesign & Detail Navigation
 
@@ -583,7 +590,14 @@ need_grep web/src/lib/usageNavigation.ts "'live-flow'"
 need_grep internal/api/router.go 'registerKeyRequestEventsRoute'
 need_file web/src/features/key-viewer/KeyViewerShell.tsx
 need_file web/src/pages/KeyEventsPage.tsx
+need_file web/src/pages/KeyLiveFlowPage.tsx
+need_file web/src/pages/KeyModelsPage.tsx
 need_grep web/src/features/key-viewer/navigation.ts 'events'
+# One switch chooses the viewer page; a second fallback chain renders Overview.
+need_grep web/src/App.tsx "case '/key-events'"
+need_grep web/src/App.tsx "case '/key-live-flow'"
+need_grep web/src/App.tsx "case '/models'"
+need_no_grep web/src/App.tsx "keyViewerPath === '/key-analysis'"
 
 # PF-06 — AI Provider Table Redesign & Detail Navigation
 need_file web/src/components/usage/credentials/ProviderSummarySection.tsx
@@ -729,6 +743,12 @@ Stop and request maintainer confirmation. Do not guess, do not choose “ours”
 
 ## 8. Revision history
 
+- **2026-12-05 — Viewer tab routing fix.** `web/src/App.tsx` rendered the
+  API-key viewer page twice: the `switch (keyViewerPath)` was immediately
+  overwritten by a legacy fallback chain that only knew ranking/analysis/
+  realtime, so `/key-events`, `/key-live-flow`, and `/models` rendered Overview.
+  The chain is removed; PF-05 now records the single-switch invariant and the §5
+  gate asserts the three cases and forbids the chain.
 - **2026-12-02 — Wide-scoped viewer Model Ranking board.** The viewer Model
   Ranking board on `/key-ranking` is now wide-scoped (instance-wide): the viewer
   route serves the same board as `/ranking` and its Top spender is counted across

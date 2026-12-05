@@ -5,4 +5,5 @@ export const CLIPROXYAPI_REPOSITORY_URL = "https://github.com/router-for-me/CLIP
 export const CLIPROXYAPI_REPOSITORY_URL_BLACKHIDEN = "https://github.com/blackhiden/CLIProxyAPI"
 export const GITHUB_PROFILE_URL_BLACKHIDEN = "https://github.com/blackhiden"
 export const GITHUB_REPOSITORY_URL_BLACKHIDEN = "https://github.com/blackhiden/cpa-usage-keeper"
+export const RANKING_SERVICE_URL = 'https://ranking.router-for.ai';
 export const RANKING_SERVICE_REPOSITORY_URL = 'https://github.com/router-for-me/cpa-usage-ranking';

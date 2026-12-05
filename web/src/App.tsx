@@ -12,6 +12,7 @@ import { KeyEventsPage } from './pages/KeyEventsPage';
 import { KeyLiveFlowPage } from './pages/KeyLiveFlowPage';
 import { KeyOverviewPage } from './pages/KeyOverviewPage';
 import { KeyModelsPage } from './pages/KeyModelsPage';
+import { useFirstRevealRegistry } from './components/usage/FirstRevealMotion';
 import { LoginBackdrop, LoginPage } from './pages/LoginPage';
 import { UsagePage } from './pages/UsagePage';
 import { ProviderDetailPage } from './pages/ProviderDetailPage';
@@ -73,16 +74,19 @@ function App() {
   const [submitting, setSubmitting] = useState(false);
   const [oidcLoginEnabled, setOIDCLoginEnabled] = useState(false);
   const clearUsageStats = useUsageStatsStore((state) => state.clearUsageStats);
+  const keyViewerFirstRevealRegistry = useFirstRevealRegistry();
+  const resetKeyViewerFirstReveal = keyViewerFirstRevealRegistry.reset;
   const isEmbeddedInCPAMC = isCPAMCEmbed();
 
   const clearSession = useCallback(() => {
     clearEmbedSessionToken();
     clearUsageStats();
+    resetKeyViewerFirstReveal();
     setAuthState('unauthenticated');
     setAuthRole(null);
     setRankingEnabled(false);
     setSessionAPIKey(undefined);
-  }, [clearUsageStats]);
+  }, [clearUsageStats, resetKeyViewerFirstReveal]);
 
   const applySession = useCallback((session: Awaited<ReturnType<typeof getSession>>) => {
     setOIDCLoginEnabled(Boolean(session.oidc_login_enabled));
@@ -256,11 +260,11 @@ function App() {
         break;
 
       case '/key-realtime':
-        page = <KeyOverviewPage {...commonProps} page="realtime" />;
+        page = <KeyOverviewPage {...commonProps} page="realtime" firstRevealRegistry={keyViewerFirstRevealRegistry} />;
         break;
 
       default:
-        page = <KeyOverviewPage {...commonProps} page="overview" />;
+        page = <KeyOverviewPage {...commonProps} page="overview" firstRevealRegistry={keyViewerFirstRevealRegistry} />;
         break;
     }
   } else {

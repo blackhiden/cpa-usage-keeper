@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **API-key viewer tabs no longer fall back to Overview.** Clicking **Request
+  Events**, **Live Flow**, or **Models** in the API-key viewer navbar rendered
+  the Overview page. `web/src/App.tsx` routed the viewer page twice: a
+  `switch (keyViewerPath)` mapped all seven viewer routes, and a legacy
+  `page = ... ? ... : ...` fallback chain immediately overwrote the result while
+  only knowing `/key-ranking`, `/key-analysis`, and `/key-realtime` — every other
+  route fell through to `KeyOverviewPage page="overview"`. The fallback chain is
+  removed, so the switch is the single source of truth and `/key-events`,
+  `/key-live-flow`, and `/models` render their own pages.
+  `web/src/test/App.test.tsx` now covers those three routes so the chain cannot
+  come back.
+
 - **Model Ranking board on `/key-ranking` is wide-scoped for API-key viewers.**
   When logged in via an API key, the Model Ranking board is now wide-scoped
   (instance-wide), so the **top spender** is counted across all API key users and
