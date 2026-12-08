@@ -275,6 +275,8 @@ the SPA/embedding assets are public; everything else requires a session
 | `GET /api/usage/events` | Paginated request-level usage events with query filters. Default page size is 50; custom date ranges are capped at 90 days. |
 | `GET /api/usage/events/filter-options` | Dimension values available for filtering. |
 | `GET /api/usage/events/export` | Export filtered events. |
+| `POST /api/usage/events/import` | Administrators import CSV/XLSX usage-event exports and attach them to a selected identity and native API key. |
+
 | `POST /api/usage/events/request-log-download-token` + token-gated download | Short-lived tokens guarding request-log downloads (only when `CPA_REQUEST_LOG_ACCESS_ENABLED`). |
 | `GET /api/usage/overview` | Aggregated overview for a time window. |
 | `GET /api/usage/overview/realtime` | Realtime overview snapshot. |

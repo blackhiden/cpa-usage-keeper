@@ -46,9 +46,9 @@ internal/app ────── application assembly (app.go) + background runne
         ▼
 internal/api ────── Gin router, handlers, auth middleware, DTO mapping
         │
-        ├── internal/service ───── business services (usage, request logs,
-        │                          identities, CPA API keys, auth files,
-        │                          pricing, metadata sync, token processor)
+        ├── internal/service ───── business services (usage, usage-event import,
+        │                          request logs, identities, CPA API keys,
+        │                          auth files, pricing, metadata sync, token processor)
         ├── internal/gnn ────────── Provider Model GNN feature domain (self-
         │                          contained: sanitized provider↔model graph,
         │                          GNN node/edge features + embeddings; HTTP
