@@ -11,6 +11,10 @@ vi.mock('../FlowTopology', () => ({
   ),
 }))
 
+vi.mock('@/features/live-flow/api', () => ({
+  fetchLiveFlowModels: vi.fn().mockRejectedValue(new Error('History is unavailable')),
+}))
+
 import { LiveFlowPanel } from '../LiveFlowPanel'
 
 class TestWebSocket {
@@ -32,12 +36,33 @@ class TestWebSocket {
 describe('LiveFlowPanel', () => {
   let container: HTMLDivElement
   let root: Root
+  let fullscreenElement: Element | null
+  let requestFullscreenMock: ReturnType<typeof vi.fn>
+  let exitFullscreenMock: ReturnType<typeof vi.fn>
+  let originalRequestFullscreen: PropertyDescriptor | undefined
+  let originalFullscreenElement: PropertyDescriptor | undefined
+  let originalExitFullscreen: PropertyDescriptor | undefined
 
   beforeEach(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     await i18n.changeLanguage('en')
     TestWebSocket.instances = []
     vi.stubGlobal('WebSocket', TestWebSocket)
+    fullscreenElement = null
+    originalRequestFullscreen = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'requestFullscreen')
+    originalFullscreenElement = Object.getOwnPropertyDescriptor(document, 'fullscreenElement')
+    originalExitFullscreen = Object.getOwnPropertyDescriptor(document, 'exitFullscreen')
+    requestFullscreenMock = vi.fn(async () => {
+      fullscreenElement = container.querySelector('[data-live-flow-fullscreen]')?.parentElement ?? null
+      document.dispatchEvent(new Event('fullscreenchange'))
+    })
+    exitFullscreenMock = vi.fn(async () => {
+      fullscreenElement = null
+      document.dispatchEvent(new Event('fullscreenchange'))
+    })
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreenMock })
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement })
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exitFullscreenMock })
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
@@ -48,6 +73,12 @@ describe('LiveFlowPanel', () => {
     container.remove()
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    if (originalRequestFullscreen) Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', originalRequestFullscreen)
+    else Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen')
+    if (originalFullscreenElement) Object.defineProperty(document, 'fullscreenElement', originalFullscreenElement)
+    else Reflect.deleteProperty(document, 'fullscreenElement')
+    if (originalExitFullscreen) Object.defineProperty(document, 'exitFullscreen', originalExitFullscreen)
+    else Reflect.deleteProperty(document, 'exitFullscreen')
   })
 
   it('mounts the card and canvas before the first event arrives', async () => {
@@ -55,6 +86,49 @@ describe('LiveFlowPanel', () => {
     expect(container.querySelector('[data-live-flow-panel]')).not.toBeNull()
     expect(container.querySelector('[data-live-flow-canvas]')).not.toBeNull()
     expect(container.textContent).toContain('Waiting for the next CPA request')
+  })
+
+  it('enters and exits fullscreen on the canvas using the Fullscreen API', async () => {
+    await act(async () => root.render(<LiveFlowPanel />))
+    const button = container.querySelector<HTMLButtonElement>('[data-live-flow-fullscreen]')
+    const canvas = button?.parentElement
+
+    expect(button?.getAttribute('aria-label')).toBe('Expand canvas to fullscreen')
+    expect(button?.getAttribute('aria-pressed')).toBe('false')
+    expect(canvas).not.toBeNull()
+
+    await act(async () => button?.click())
+    expect(requestFullscreenMock).toHaveBeenCalledOnce()
+    expect(fullscreenElement).toBe(canvas)
+    expect(document.documentElement.style.getPropertyValue('scrollbar-gutter')).toBe('auto')
+    expect(button?.getAttribute('aria-label')).toBe('Exit fullscreen')
+    expect(button?.getAttribute('aria-pressed')).toBe('true')
+
+    await act(async () => button?.click())
+    expect(exitFullscreenMock).toHaveBeenCalledOnce()
+    expect(fullscreenElement).toBeNull()
+    expect(document.documentElement.style.getPropertyValue('scrollbar-gutter')).toBe('')
+    expect(button?.getAttribute('aria-label')).toBe('Expand canvas to fullscreen')
+    expect(button?.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('tracks fullscreen changes initiated outside the panel', async () => {
+    await act(async () => root.render(<LiveFlowPanel />))
+    const button = container.querySelector<HTMLButtonElement>('[data-live-flow-fullscreen]')
+    const canvas = button?.parentElement
+
+    expect(document.documentElement.style.getPropertyValue('scrollbar-gutter')).toBe('')
+    await act(async () => button?.click())
+    expect(button?.getAttribute('aria-pressed')).toBe('true')
+
+    await act(async () => {
+      fullscreenElement = null
+      document.dispatchEvent(new Event('fullscreenchange'))
+    })
+    expect(document.documentElement.style.getPropertyValue('scrollbar-gutter')).toBe('')
+    expect(button?.getAttribute('aria-label')).toBe('Expand canvas to fullscreen')
+    expect(button?.getAttribute('aria-pressed')).toBe('false')
+    expect(canvas).not.toBeNull()
   })
 
   it('renders a model when the root websocket supplies a live event', async () => {

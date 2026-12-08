@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Live Flow canvas fullscreen on both routes.** The shared
+  `LiveFlowPanel` now expands just the diagram viewport through the browser
+  Fullscreen API on `/live-flow` and `/key-live-flow`. Its exit control remains
+  in the fullscreen canvas, the label follows browser-initiated exits such as
+  Escape, and the period/status/history controls remain in the page. Added
+  localized labels in en/zh/zh-TW and tests for entering, exiting, and external
+  fullscreen changes; PF-04 now protects this behavior. `make verify` passes.
+
 - **API-key viewer tabs no longer fall back to Overview.** Clicking **Request
   Events**, **Live Flow**, or **Models** in the API-key viewer navbar rendered
   the Overview page. `web/src/App.tsx` routed the viewer page twice: a

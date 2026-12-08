@@ -231,37 +231,51 @@ into the UI. No scope toggle may be reintroduced.
 
 **Protected contract:** Authenticated Live Flow relay and dashboard pages show
 CPA's metadata-only request stream with lifecycle trails, plus persistent
-per-model history for six selectable calendar periods. The relay contract must
-not change and the canvas must stay mounted before traffic arrives.
+per-model history for six selectable calendar periods. Both `/live-flow` and
+`/key-live-flow` must provide a fullscreen control that expands only the diagram
+viewport. Its exit control remains available in fullscreen, and browser-driven
+fullscreen changes (including Escape) must synchronize the control state. The
+relay contract must not change and the canvas must stay mounted before traffic
+arrives.
 
 - **Backend relay:** `GET /api/v1/live-flow/ws` (`internal/api/live_flow.go`)
 - **Backend history:** `GET /api/v1/live-flow/models?period=<value>`
   (`internal/liveflow/`, `internal/liveflow/httpapi/`,
   `internal/repository/liveflow_models.go`)
 - **Frontend:** `/live-flow` and `/key-live-flow` pages;
-  `web/src/features/usage/LiveFlowPanel.tsx`, `liveFlow.ts`, `FlowTopology.tsx`;
-  `web/src/features/live-flow/` (types, API client, alias-aware merge, trend,
-  period select); `web/src/pages/KeyLiveFlowPage.tsx`
+  `web/src/features/usage/LiveFlowPanel.tsx`, `LiveFlowPanel.module.scss`,
+  `liveFlow.ts`, `FlowTopology.tsx`; `web/src/features/live-flow/` (types, API
+  client, alias-aware merge, trend, period select);
+  `web/src/pages/KeyLiveFlowPage.tsx`; fullscreen glyphs in
+  `web/src/components/ui/icons.tsx`; `usage_stats.live_flow_enter_fullscreen` and
+  `usage_stats.live_flow_exit_fullscreen` in all three locales.
 - **Features:** generation-only stream; amber pending → green success / red
   failure trails; model fidelity; six periods (today, yesterday, current week,
   previous week, current month, previous month); per-period model count, request
-  total, and previous-period trend.
+  total, and previous-period trend; fullscreen diagram viewport on both routes.
 - **Alias naming (must survive):** blocks group by
   `COALESCE(NULLIF(TRIM(model_alias), ''), model)`; `source_models` is reported;
   `buildLiveFlowAliasMap` folds live events onto the alias block.
 - **Canvas layout (must survive):** `liveFlowRingRadius` grows with model count;
   `liveFlowNodeZIndex` (10 vs 1) plus `live-flow-node-active` keeps active blocks
-  above idle neighbours.
+  above idle neighbours. Fullscreen uses the actual canvas wrapper as its target,
+  retains its `IconButton` inside that target, and leaves period/status/history
+  chrome in the page.
 - **Invariants:** metadata only — no prompts, bodies, headers, or credentials;
   history is on-demand over `usage_events` (generation only, reader pool, bounded
   `LIMIT`); no new table, no background runner; `usage_events_archive` is never
-  queried; history shares the relay's admin + viewer authorization.
+  queried; history shares the relay's admin + viewer authorization. Fullscreen
+  uses the browser Fullscreen API, only targets the diagram viewport, releases
+  and restores the root scrollbar gutter, and reacts to `fullscreenchange` rather
+  than overriding native Escape behavior.
 - **Documentation:** `ARCHITECTURE.md` §4/§7, `SPECIFICATION.md` UC-2a/2c/2d,
-  `CHANGELOG.md`, `session.md`, `CODE_GRAPH.md`.
+  `CHANGELOG.md`, `session.md`, `CODE_GRAPH.md`, `README.md` / `README.zh.md`,
+  `web/src/features/usage/README.md`.
 - **Verification:** §5.4; `go test ./internal/liveflow/...`,
   `go test ./internal/repository/test -run TestListLiveFlowModels`,
   `go test ./internal/api/test -run TestLiveFlowModels`,
-  `npx vitest run src/features/live-flow src/features/usage`.
+  `npx vitest run src/features/live-flow src/features/usage`,
+  `npx vitest run src/features/usage/test/LiveFlowPanel.test.tsx`.
 
 ### PF-05 — API Key Viewer Enhancements
 
@@ -628,6 +642,12 @@ need_grep internal/repository/liveflow_models.go 'model_alias'
 need_grep web/src/features/live-flow/merge.ts 'buildLiveFlowAliasMap'
 need_grep web/src/features/usage/FlowTopology.tsx 'liveFlowRingRadius'
 need_grep web/src/features/usage/FlowTopology.tsx 'liveFlowNodeZIndex'
+need_grep web/src/features/usage/LiveFlowPanel.tsx 'data-live-flow-fullscreen'
+need_grep web/src/features/usage/LiveFlowPanel.tsx 'fullscreenchange'
+need_grep web/src/features/usage/LiveFlowPanel.tsx 'scrollbar-gutter'
+need_grep web/src/features/usage/test/LiveFlowPanel.test.tsx 'enters and exits fullscreen on the canvas'
+need_grep web/src/components/ui/icons.tsx 'IconMaximize'
+need_grep web/src/i18n/index.ts 'live_flow_enter_fullscreen'
 need_grep web/src/lib/usageNavigation.ts "'live-flow'"
 
 # PF-05 — API Key Viewer Enhancements
@@ -798,6 +818,12 @@ Stop and request maintainer confirmation. Do not guess, do not choose “ours”
 
 ## 8. Revision history
 
+- **2026-12-08 — Live Flow fullscreen canvas (`PF-04`).** Added fullscreen
+  control requirements for both `/live-flow` and `/key-live-flow`: only the
+  diagram viewport expands, its exit button remains inside the fullscreen
+  element, and `fullscreenchange` synchronizes control state for native exits
+  such as Escape. The PF-04 gate checks the shared component, event listener,
+  fullscreen test, icon, and locale key.
 - **2026-12-05 — Viewer tab routing fix (`PF-12`).** `web/src/App.tsx` rendered
   the API-key viewer page twice: the `switch (keyViewerPath)` was immediately
   overwritten by a legacy fallback chain that only knew ranking/analysis/

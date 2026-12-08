@@ -1,8 +1,9 @@
 # Live Flow
 
-`LiveFlowPanel` is the standalone administrator view at `/live-flow` in the
-Keeper dashboard. It renders the flow canvas before events arrive, then updates
-nodes from the root CLIProxyAPI Live Flow WebSocket stream.
+`LiveFlowPanel` is shared by the administrator view at `/live-flow` and the
+API-key viewer view at `/key-live-flow` in the Keeper dashboard. It renders the
+flow canvas before events arrive, then updates nodes from the root CLIProxyAPI
+Live Flow WebSocket stream.
 
 ## Data path
 
@@ -50,13 +51,14 @@ model-less background operations are excluded before they reach Keeper.
 
 ## Access
 
-Live Flow is protected by Keeper's administrator session and is intentionally
-not available to API-key viewers or CPAMC embeds, because the root stream is
-not scoped to one client API key.
+Live Flow is available to administrators at `/live-flow` and to authenticated
+API-key viewers at `/key-live-flow`. The viewer page explains that the stream is
+global and not scoped to one client API key. CPAMC embeds do not expose this
+view.
 
 ## UI behavior
 
-- The card/canvas is always mounted on `/live-flow`.
+- The canvas is mounted on both `/live-flow` and `/key-live-flow` before events arrive.
 - Root CPA emits `started` immediately before execution and `completed` after the
   response. The canvas therefore shows long-running requests as in flight,
   rather than waiting for completion.
@@ -75,6 +77,12 @@ not scoped to one client API key.
   React Flow zoom-out steps below the default viewport.
 - The diagram uses the existing `@xyflow/react` topology components with nodes
   derived from observed model names.
+- A fullscreen control is shared by the administrator and API-key viewer routes.
+  It expands only the diagram viewport, keeps the exit control inside the
+  fullscreen surface, and tracks browser-driven exits such as Escape. The root
+  scrollbar gutter is released only while fullscreen is active so the canvas
+  reaches the viewport edge. The period, connection status, history summary, and
+  event feed remain in the page.
 - **Model blocks are named by alias.** When `model_alias` is present it is the
   block name; otherwise the real model name is used. Because several prefixed
   real names can share one alias, the history endpoint groups by

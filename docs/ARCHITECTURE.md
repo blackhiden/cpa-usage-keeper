@@ -317,6 +317,13 @@ Key invariants:
   in-flight requests or a pending trail is raised above idle blocks
   (`liveFlowNodeZIndex`, 10 vs 1, plus the `live-flow-node-active` class) so a
   busy block and its label are never covered by an overlapping neighbour.
+- **Live Flow fullscreen canvas.** The shared `LiveFlowPanel` provides the same
+  Fullscreen API control on `/live-flow` and `/key-live-flow`. Only the diagram
+  viewport enters fullscreen; its button stays available there, and a
+  `fullscreenchange` listener keeps its label and pressed state synchronized when
+  the browser exits fullscreen (including Escape). The viewport uses the active
+  theme, fills the viewport, and releases the root's reserved scrollbar gutter only
+  while a fullscreen element is active.
 - **Model-test failure Telegram notifications** are a self-contained feature
   domain. The backend is `internal/telegram/` (request/message contract, bounded
   and redacted reason rendering, a Bot API client with a fixed 10-second timeout
