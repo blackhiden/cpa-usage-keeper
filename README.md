@@ -29,6 +29,11 @@ Keep usage history for [CLIProxyAPI (CPA)](https://github.com/router-for-me/CLIP
 
 **[Add Keeper to an existing CPA](#keeper-only) · [Deploy CPA + Keeper](#cpa--keeper) · [Configuration](#configuration)**
 
+## Online demo
+
+- URL: https://willxup.github.io/cpa-usage-keeper/
+- Administrator password: `keeper-demo`
+
 ## Screenshots
 
 <table>
@@ -508,6 +513,7 @@ For cross-origin CPAMC embedding, `CPA_PUBLIC_URL` must be a complete `http://` 
 | `IP_ENRICHMENT_ENABLED` | No | `false` | Opt-in: enrich Session Settings `login_ip`/`last_seen_ip` with privacy-preserving reverse-DNS/private-network info |
 | `IP_ENRICHMENT_TTL` | No | `24h` | Cache lifetime for IP enrichment results |
 | `IP_ENRICHMENT_TIMEOUT` | No | `2s` | Per-lookup timeout for IP enrichment |
+| `HIDE_API_KEY_PLAINTEXT` | No | `false` | Set to `true` to return only masked keys in API Key Settings and hide the reveal and copy buttons |
 | `API_KEY_VIEWER_LOCAL_RANKING_ENABLED` | No | `false` | **Deprecated.** Local ranking is now always enabled for API key viewers when available. This setting is kept for backward compatibility but has no effect. |
 
 ### OIDC Administrator Login
@@ -545,6 +551,7 @@ Open Keeper at the same public origin as the callback. Behind HTTPS proxies, pre
 Canceled authorization and identity-provider outages do not consume the per-source OIDC authentication failure allowance; the existing global login request rate limit still applies.
 
 Completed logins use the existing `AUTH_SESSION_TTL` and show **OIDC login** in Session Management. Signing out revokes only the local Keeper session; when `AUTH_OIDC_PROMPT_LOGIN=false`, the identity provider may sign you in automatically next time. Disabling OIDC, changing issuer/client ID, or tightening the subject list permanently revokes affected sessions during startup, before business routes become ready; this does not require a visit from the old browser or the Session Management page. Changing only the client secret does not revoke them. Provider-side account removal or access changes do not automatically revoke existing Keeper sessions: revoke them in Session Management or wait for their TTL. Before downgrading to a Keeper version without OIDC support, revoke every OIDC session using the new version, then stop Keeper and replace the binary; the added nullable database columns may remain.
+
 
 ### Timezone And Request Behavior
 
@@ -611,7 +618,7 @@ Usually, HTTPS should be terminated at nginx, Caddy, or another reverse proxy. S
 
 Security and data notes:
 
-- Browser APIs redact key-like fields, but the SQLite database and its unencrypted backups contain original data.
+- The API Key Settings response includes plaintext native keys by default. Set `HIDE_API_KEY_PLAINTEXT=true` and restart Keeper to omit plaintext keys from that response. This does not change SQLite storage or backups; unencrypted backups may still contain original values.
 - Authentication is enabled by default. If it is explicitly disabled, restrict Keeper access at the deployment boundary; terminate public HTTPS at a reverse proxy.
 - Login session hashes persist in SQLite until logout or `AUTH_SESSION_TTL` expiry.
 - CPAMC uses a separate embed session: an `HttpOnly` cookie when available, or a per-tab header token in browser session storage as a fallback.

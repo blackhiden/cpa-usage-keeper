@@ -119,6 +119,8 @@ type Config struct {
 	IPEnrichmentTTL time.Duration
 	// IPEnrichmentTimeout 是单次后台反解查询的超时时间。
 	IPEnrichmentTimeout time.Duration
+	// HideAPIKeyPlaintext 控制 API Key 设置接口是否省略明文。
+	HideAPIKeyPlaintext bool
 	// RankingEnabled 控制排行榜入口及自愿参榜后的后台同步。
 	RankingEnabled bool
 	// OIDC 是可选的管理员身份平台登录；配置加载只做本地校验。
@@ -271,6 +273,10 @@ func Load(options LoadOptions) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	hideAPIKeyPlaintext, err := getBool("HIDE_API_KEY_PLAINTEXT", false)
+	if err != nil {
+		return nil, err
+	}
 	trustedProxyCIDRs, err := getCIDRs("TRUSTED_PROXY_CIDRS")
 	if err != nil {
 		return nil, err
@@ -370,6 +376,7 @@ func Load(options LoadOptions) (*Config, error) {
 		IPEnrichmentEnabled:             ipEnrichmentEnabled,
 		IPEnrichmentTTL:                 ipEnrichmentTTL,
 		IPEnrichmentTimeout:             ipEnrichmentTimeout,
+		HideAPIKeyPlaintext:             hideAPIKeyPlaintext,
 		OIDC:                            oidcConfig,
 	}
 	if appHost := strings.TrimSpace(options.AppHost); appHost != "" {
