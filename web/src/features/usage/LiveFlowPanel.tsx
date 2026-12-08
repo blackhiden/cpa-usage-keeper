@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { IconButton } from '@/components/ui/IconButton'
+import { IconMaximize, IconMinimize } from '@/components/ui/icons'
 import { liveFlowWebSocketURL } from '@/lib/api'
 import { fetchLiveFlowModels } from '@/features/live-flow/api'
 import { mergeLiveFlowModels } from '@/features/live-flow/merge'
@@ -29,6 +31,13 @@ export function LiveFlowPanel() {
   const [activeRequests, setActiveRequests] = useState<LiveFlowActiveRequests>({})
   const [trails, setTrails] = useState<Record<string, LiveFlowTrail>>({})
   const trailTimersRef = useRef<Record<string, number>>({})
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const previousScrollbarGutterRef = useRef<{ value: string; priority: string } | null>(null)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const fullscreenSupported = typeof document !== 'undefined'
+    && typeof document.exitFullscreen === 'function'
+    && typeof HTMLDivElement !== 'undefined'
+    && typeof HTMLDivElement.prototype.requestFullscreen === 'function'
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting')
   const [relayError, setRelayError] = useState<LiveFlowRelayError | null>(null)
   const [retryGeneration, setRetryGeneration] = useState(0)
@@ -88,6 +97,58 @@ export function LiveFlowPanel() {
   const handlePeriodChange = (next: LiveFlowPeriod) => {
     setPeriod(next)
     storeLiveFlowPeriod(typeof window === 'undefined' ? undefined : window.localStorage, next)
+  }
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || !fullscreenSupported) return
+
+    const restoreScrollbarGutter = () => {
+      const previous = previousScrollbarGutterRef.current
+      if (!previous) return
+      if (previous.value) {
+        document.documentElement.style.setProperty('scrollbar-gutter', previous.value, previous.priority)
+      } else {
+        document.documentElement.style.removeProperty('scrollbar-gutter')
+      }
+      previousScrollbarGutterRef.current = null
+    }
+    const syncFullscreenState = () => {
+      const active = document.fullscreenElement === canvas
+      setIsFullscreen(active)
+      if (active) {
+        if (!previousScrollbarGutterRef.current) {
+          previousScrollbarGutterRef.current = {
+            value: document.documentElement.style.getPropertyValue('scrollbar-gutter'),
+            priority: document.documentElement.style.getPropertyPriority('scrollbar-gutter'),
+          }
+        }
+        document.documentElement.style.setProperty('scrollbar-gutter', 'auto')
+      } else {
+        restoreScrollbarGutter()
+      }
+    }
+    document.addEventListener('fullscreenchange', syncFullscreenState)
+
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreenState)
+      restoreScrollbarGutter()
+    }
+  }, [fullscreenSupported])
+
+  const toggleFullscreen = async () => {
+    const canvas = canvasRef.current
+    if (!canvas || !fullscreenSupported) return
+
+    try {
+      if (document.fullscreenElement === canvas) {
+        await document.exitFullscreen()
+      } else {
+        await canvas.requestFullscreen()
+      }
+    } catch {
+      setIsFullscreen(document.fullscreenElement === canvas)
+    }
   }
 
   useEffect(() => {
@@ -209,7 +270,19 @@ export function LiveFlowPanel() {
         </div>
       </header>
 
-      <div className={styles.canvas}>
+      <div ref={canvasRef} className={styles.canvas}>
+        <IconButton
+          className={styles.fullscreenButton}
+          size="lg"
+          ariaLabel={t(isFullscreen ? 'usage_stats.live_flow_exit_fullscreen' : 'usage_stats.live_flow_enter_fullscreen')}
+          title={t(isFullscreen ? 'usage_stats.live_flow_exit_fullscreen' : 'usage_stats.live_flow_enter_fullscreen')}
+          aria-pressed={isFullscreen}
+          disabled={!fullscreenSupported}
+          data-live-flow-fullscreen
+          onClick={() => void toggleFullscreen()}
+        >
+          {isFullscreen ? <IconMinimize size={18} /> : <IconMaximize size={18} />}
+        </IconButton>
         <FlowTopology providers={providers} trails={trails} />
         {providers.length === 0 && (
           <div className={styles.emptyState} role="status">

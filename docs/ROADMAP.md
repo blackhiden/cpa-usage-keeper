@@ -106,7 +106,7 @@
       explicit maintainer decision; tracked in `session.md` (2026-11-19).
   - **Tasks:** See [PHASE_2_21_PLAN.md](PHASE_2_21_PLAN.md) for detailed task breakdown (12 tasks total, 2-3 developer-days).
 
-- **2.22 Live Flow Model History & Period Filter.** ⬜ (planned)
+- **2.22 Live Flow Model History & Period Filter.** ✅ (implemented; see [CHANGELOG.md](../CHANGELOG.md))
   - **Objective:** Keep Live Flow model nodes on the canvas after their 25-second
     trail expires and after a page refresh, for a user-selected period (Today,
     Yesterday, Current Week, Last Week, Current Month, Last Month), plus a
@@ -119,24 +119,23 @@
     `usage_events`, one new endpoint, one integration point in
     `web/src/features/usage/LiveFlowPanel.tsx`, i18n in en/zh/zh-TW,
     `docs/MERGE-PRESERVATION.md` protection entry.
-  - **Dependencies:** usage-event ingestion plus the additive model-ranking
-    rollup migration/checkpoint and serial aggregation pipeline. The repository
-    exposes bounded resume via `BackfillModelRankingRollups(ctx, db, now,
-    maxPages)`.
+  - **Dependencies:** `usage_events` populated by normal ingestion. The Live Flow
+    history read is on demand and introduces no migration, checkpoint, or
+    background aggregation pipeline.
   - **Acceptance Criteria:**
-    - [ ] A model node stays visible for the whole selected period and after a
+    - [x] A model node stays visible for the whole selected period and after a
       browser refresh.
-    - [ ] The period dropdown offers exactly Today, Yesterday, Current Week,
+    - [x] The period dropdown offers exactly Today, Yesterday, Current Week,
       Last Week, Current Month, Last Month.
-    - [ ] The panel shows how many distinct models were used in the period.
-    - [ ] Per-model request/failure figures match the aggregated period data.
-    - [ ] Live in-flight state still renders immediately and is never removed
+    - [x] The panel shows how many distinct models were used in the period.
+    - [x] Per-model request/failure figures match the aggregated period data.
+    - [x] Live in-flight state still renders immediately and is never removed
       by the historical view.
-    - [ ] Admin and API-key viewer access rules match the existing Live Flow
+    - [x] Admin and API-key viewer access rules match the existing Live Flow
       relay.
-    - [ ] Tests cover period boundaries, aggregation, authorization, refresh
+    - [x] Tests cover period boundaries, aggregation, authorization, refresh
       persistence, and i18n parity.
-    - [ ] Feature documented in `docs/MERGE-PRESERVATION.md` and
+    - [x] Feature documented in `docs/MERGE-PRESERVATION.md` and
       `docs/ARCHITECTURE.md`.
   - **Execution plan:** see [Phase 2.22 — Live Flow Model History](#phase-222--live-flow-model-history--period-filter-execution-plan).
 
@@ -258,7 +257,7 @@
 **Goal:** Make `/live-flow` model blocks persistent for a selected period and
 add the six-period dropdown, without changing the realtime relay contract.
 
-**Status:** ⬜ Planned — not implemented.
+**Status:** ✅ Implemented. The delivered domain and behavior are documented in PF-04 and `CHANGELOG.md`.
 
 **Evidence used for this plan**
 

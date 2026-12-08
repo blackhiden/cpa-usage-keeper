@@ -31,6 +31,18 @@ const criticalMessages = [
     zh: '登录状态已失效，请重新登录。',
     'zh-TW': '登入狀態已失效，請重新登入。',
   },
+  {
+    key: 'usage_stats.live_flow_enter_fullscreen',
+    en: 'Expand canvas to fullscreen',
+    zh: '全屏查看画布',
+    'zh-TW': '全螢幕檢視畫布',
+  },
+  {
+    key: 'usage_stats.live_flow_exit_fullscreen',
+    en: 'Exit fullscreen',
+    zh: '退出全屏',
+    'zh-TW': '退出全螢幕',
+  },
 ] as const;
 
 describe('i18n resources', () => {

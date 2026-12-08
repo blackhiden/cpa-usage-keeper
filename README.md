@@ -29,6 +29,11 @@ Keep usage history for [CLIProxyAPI (CPA)](https://github.com/router-for-me/CLIP
 
 **[Add Keeper to an existing CPA](#keeper-only) · [Deploy CPA + Keeper](#cpa--keeper) · [Configuration](#configuration)**
 
+## Online demo
+
+- URL: https://willxup.github.io/cpa-usage-keeper/
+- Administrator password: `keeper-demo`
+
 ## Screenshots
 
 <table>
@@ -92,7 +97,7 @@ Keep usage history for [CLIProxyAPI (CPA)](https://github.com/router-for-me/CLIP
 
 - **Keep your history**: persist CPA usage in SQLite with scheduled backups.
 - **Understand costs**: analyze usage, caching, and estimated costs by model, API Key, and provider.
-- **Investigate requests**: inspect and export request details, and explore success rates, time to first token (TTFT), and total latency.
+- **Investigate requests**: inspect and export request details, import CSV/XLSX usage-event exports, and explore success rates, time to first token (TTFT), and total latency.
 - **Rank models**: the `/ranking` page pairs the API Key leaderboard with a **Model Ranking** card. It ranks models over Today, Yesterday, Current week, Last week, Current month, and Last month, and folds the same model served through different providers under its alias while listing the contributing providers. Each row also names the **top spender** — the API key that contributes most to that model on the metric you are viewing: Tokens names the heaviest token consumer, Requests the busiest key, Cache the key with the most cache reads (TPM/RPM follow those volumes), while Overall, TTFT, and Latency fall back to estimated cost, then tokens.
 - **Scoped model ranking**: API-key viewers get the same **Ranking** page layout as administrators — the API Key leaderboard card plus the Model Ranking card — on `/key-ranking`, and the Model Ranking board is wide-scoped (instance-wide), so the **top spender** is counted across all API keys and names the key that actually leads each model. The API-key leaderboard card itself stays scoped to the viewer's own key. Admins can filter providers, compare previous periods, inspect estimated cost coverage, and optionally link periods; the viewer page shares the same controls and stays read-only where the admin has the local profile editor.
 - **Track quotas**: monitor credential health and remaining quotas, refresh quotas, edit priorities, and explore Codex quota history. Meta/Muse credentials show Muse subscription badges and quota windows. The credential detail drawer shows cumulative counters, recent activity, current quota, and per-model usage for Today, 7 days, or 30 days with token composition, cache rate, and cost availability.
@@ -102,7 +107,7 @@ Keep usage history for [CLIProxyAPI (CPA)](https://github.com/router-for-me/CLIP
 - **Test catalog models safely**: API-key viewers can open `/models` without pricing controls and run bounded regular or streaming probes with their own session key. Administrators configure a separate encrypted test key and timeout under Admin Settings.
 - **Notify on failed model tests**: failed probes are reported to the administrator automatically through Telegram, and the user can re-send the report with **Notify admin**. The message contains the reporter's API Key Name, the tested model, and a bounded failure reason. Admin Settings configures the encrypted bot token, chat id, optional topic id, an enable toggle, and a per-model mute list, and offers **Send test message**. The token is never returned by the API and sends are rate-limited per reporter.
 - **Visualize topology**: Provider Model GNN diagram (dual renderers: React Flow grid + Reagraph WebGL) shows provider/model relationships, request flows, and credential dependencies.
-- **Inspect Live Flow**: the standalone administrator **Live Flow** menu streams CLIProxyAPI request metadata into a live model-flow canvas. It never relays prompts, request bodies, headers, or credentials. API key viewers can access this global view with a privacy notice.
+- **Inspect Live Flow**: the standalone administrator **Live Flow** page streams CLIProxyAPI request metadata into a live model-flow canvas. API-key viewers can access the same global view at `/key-live-flow` with a privacy notice. Both routes can expand the diagram to fullscreen; the stream never relays prompts, request bodies, headers, or credentials.
 
 Local API key rankings are always enabled; their current-day and current-month
 snapshots are available on the first leaderboard read and refresh every five
@@ -508,6 +513,7 @@ For cross-origin CPAMC embedding, `CPA_PUBLIC_URL` must be a complete `http://` 
 | `IP_ENRICHMENT_ENABLED` | No | `false` | Opt-in: enrich Session Settings `login_ip`/`last_seen_ip` with privacy-preserving reverse-DNS/private-network info |
 | `IP_ENRICHMENT_TTL` | No | `24h` | Cache lifetime for IP enrichment results |
 | `IP_ENRICHMENT_TIMEOUT` | No | `2s` | Per-lookup timeout for IP enrichment |
+| `HIDE_API_KEY_PLAINTEXT` | No | `false` | Set to `true` to return only masked keys in API Key Settings and hide the reveal and copy buttons |
 | `API_KEY_VIEWER_LOCAL_RANKING_ENABLED` | No | `false` | **Deprecated.** Local ranking is now always enabled for API key viewers when available. This setting is kept for backward compatibility but has no effect. |
 
 ### OIDC Administrator Login
@@ -545,6 +551,7 @@ Open Keeper at the same public origin as the callback. Behind HTTPS proxies, pre
 Canceled authorization and identity-provider outages do not consume the per-source OIDC authentication failure allowance; the existing global login request rate limit still applies.
 
 Completed logins use the existing `AUTH_SESSION_TTL` and show **OIDC login** in Session Management. Signing out revokes only the local Keeper session; when `AUTH_OIDC_PROMPT_LOGIN=false`, the identity provider may sign you in automatically next time. Disabling OIDC, changing issuer/client ID, or tightening the subject list permanently revokes affected sessions during startup, before business routes become ready; this does not require a visit from the old browser or the Session Management page. Changing only the client secret does not revoke them. Provider-side account removal or access changes do not automatically revoke existing Keeper sessions: revoke them in Session Management or wait for their TTL. Before downgrading to a Keeper version without OIDC support, revoke every OIDC session using the new version, then stop Keeper and replace the binary; the added nullable database columns may remain.
+
 
 ### Timezone And Request Behavior
 
@@ -611,7 +618,7 @@ Usually, HTTPS should be terminated at nginx, Caddy, or another reverse proxy. S
 
 Security and data notes:
 
-- Browser APIs redact key-like fields, but the SQLite database and its unencrypted backups contain original data.
+- The API Key Settings response includes plaintext native keys by default. Set `HIDE_API_KEY_PLAINTEXT=true` and restart Keeper to omit plaintext keys from that response. This does not change SQLite storage or backups; unencrypted backups may still contain original values.
 - Authentication is enabled by default. If it is explicitly disabled, restrict Keeper access at the deployment boundary; terminate public HTTPS at a reverse proxy.
 - Login session hashes persist in SQLite until logout or `AUTH_SESSION_TTL` expiry.
 - CPAMC uses a separate embed session: an `HttpOnly` cookie when available, or a per-tab header token in browser session storage as a fallback.

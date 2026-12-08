@@ -4,6 +4,23 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Synchronized `upstream/main` into `dev`.** Merged upstream commit `ffc50c13`
+  (`feat(demo): add an interactive static Keeper demo (#758)`) with merge commit
+  `52bb287d`, then fixed merge follow-ups in `4d0cada7` and `6c87997e`. Preserved
+  all protected `PF-xx` features, including local/API-key ranking, viewer routing,
+  Live Flow and fullscreen, provider grouping, model ranking, Telegram, GNN, and
+  API-key request logs. Added upstream usage-event CSV/XLSX import support,
+  API-key plaintext masking, and the static demo. The merge gate passed, targeted
+  suites passed, and `make verify` passed.
+
+- **Live Flow canvas fullscreen on both routes.** The shared
+  `LiveFlowPanel` now expands just the diagram viewport through the browser
+  Fullscreen API on `/live-flow` and `/key-live-flow`. Its exit control remains
+  in the fullscreen canvas, the label follows browser-initiated exits such as
+  Escape, and the period/status/history controls remain in the page. Added
+  localized labels in en/zh/zh-TW and tests for entering, exiting, and external
+  fullscreen changes; PF-04 now protects this behavior. `make verify` passes.
+
 - **API-key viewer tabs no longer fall back to Overview.** Clicking **Request
   Events**, **Live Flow**, or **Models** in the API-key viewer navbar rendered
   the Overview page. `web/src/App.tsx` routed the viewer page twice: a

@@ -31,6 +31,11 @@
   <strong><a href="#keeper-only">部署 Keeper</a>&emsp;|&emsp;<a href="#cpa--keeper">部署 CPA + Keeper</a>&emsp;|&emsp;<a href="#配置">查看配置</a></strong>
 </p>
 
+## 在线演示
+
+- 访问地址：https://willxup.github.io/cpa-usage-keeper/
+- 管理员密码：`keeper-demo`
+
 ## 界面预览
 
 <table>
@@ -97,12 +102,13 @@
 
 - **保留历史**：持续保存 CPA 用量到 SQLite，并支持定时备份。
 - **看清花费**：按模型、API Key 和提供商分析用量、缓存及估算成本。
-- **定位问题**：查看和导出请求明细，通过成功率、首字延迟（TTFT）和总耗时分析请求表现。
+- **定位问题**：查看和导出请求明细，导入 CSV/XLSX 用量事件导出文件，通过成功率、首字延迟（TTFT）和总耗时分析请求表现。
 - **掌握额度**：查看凭证健康与剩余限额，支持限额刷新、优先级编辑和 Codex 限额历史；Meta/Muse 凭证显示 Muse 套餐徽标与额度窗口。凭证详情抽屉同时展示累计计数、最近运行、当前额度和今天/近 7 天/近 30 天的分模型用量，包括 Token 构成、缓存命中率与费用可用状态。
 - **比较提供商**：按提供商浏览 AI 提供商分组，查看请求/令牌总量和成功率，并可深入查看每个提供商的密钥列表。⚠️ **永久核心功能** — 提供商分组表格和详情导航受上游合并保护（见 [MERGE-PRESERVATION.md](docs/MERGE-PRESERVATION.md) PF-06）。
 - **按需分享**：为单个 CPA API Key 提供独立的只读用量视图。
 - **安全测试模型**：API Key 查看者可打开 `/models`（不包含价格设置），使用自己的会话密钥运行普通或流式探测；管理员可在 Admin Settings 中配置独立的加密测试密钥和超时。
 - **测试失败时通知管理员**：模型探测失败会自动通过 Telegram 上报管理员，用户也可用 **Notify admin** 重新发送。消息包含报告者的 API Key 名称、被测模型和截断后的失败原因。管理员设置中可配置加密 Bot Token、Chat ID、可选 Topic ID、启用开关和模型静音列表，并提供 **发送测试消息**。Token 永不通过 API 返回，发送按报告者限流。
+- **查看实时流**：管理员可在 **Live Flow** 页面查看 CLIProxyAPI 请求元数据，API Key 查看者也可通过 `/key-live-flow` 查看全局流，并会看到范围隐私提示。两条路由均可将流程画布扩展至全屏；不会转发提示词、请求正文、请求头或凭证。
 
 此外，还支持通过 CPA 插件嵌入 CPAMC。可使用 Docker Compose、Homebrew 或二进制部署，登录保护默认开启。
 
@@ -448,6 +454,7 @@ Docker/Compose 请保持 `APP_HOST` 为空；仅限宿主机访问时，将端�
 | `LOGIN_PASSWORD` | 鉴权启用时必填 | - | 登录密码 |
 | `CPA_REQUEST_LOG_ACCESS_ENABLED` | 否 | `false` | 允许管理员通过 Keeper 查看和下载 CPA 请求日志；需要 CPA 中存在对应日志，内容可能包含请求或响应数据 |
 | `AUTH_SESSION_TTL` | 否 | `168h` | 登录 session 有效时长 |
+| `HIDE_API_KEY_PLAINTEXT` | 否 | `false` | 设为 `true` 后，API Key 设置只返回脱敏值，并隐藏查看明文和复制按钮 |
 
 ### 时区与请求行为
 
@@ -486,7 +493,7 @@ Docker/Compose 请保持 `APP_HOST` 为空；仅限宿主机访问时，将端�
 
 ### 安全提醒
 
-- 浏览器 API 会脱敏 key 类字段，但 SQLite 数据库及其未加密备份仍包含原始数据。
+- API Key 设置接口默认返回原生 Key 的明文。设为 `HIDE_API_KEY_PLAINTEXT=true` 并重启 Keeper 后，该接口不再返回明文 Key。此设置不会改变 SQLite 存储或备份；未加密的备份仍可能包含原始值。
 - 认证默认启用。若显式关闭，请在部署边界限制 Keeper 访问；公网访问应在反向代理层启用 HTTPS。
 
 ## Nginx 反向代理

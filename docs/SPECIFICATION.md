@@ -73,16 +73,20 @@ keys that are synchronized from CPA itself.
   menu page to view CLIProxyAPI’s current metadata-only request stream. The
   visual canvas is mounted before traffic arrives and explains whether it is
   waiting, reconnecting, or unavailable. It must not expose prompts, request
-  bodies, headers, credentials, or Keeper’s upstream keys
+  bodies, headers, credentials, or Keeper’s upstream keys. A fullscreen control
+  expands only the flow canvas; the user can exit with the same control or the
+  browser’s native fullscreen exit (including Escape).
 - **UC-2b — Browse Request Events.** As an admin or API key viewer, I browse
   request events with filters (time range, API key, model, provider, status),
   inspect individual event details, download request logs when enabled, and
   export filtered results to CSV or JSON. API key viewers see only their own
   events; admins see all events.
-- **UC-2c — Monitor Live Flow.** As an API key viewer, I open the Live Flow page
+- **UC-2c — Monitor Live Flow.** As an API key viewer, I open `/key-live-flow`
   to observe real-time metadata for all requests across all API keys. A privacy
   notice explains the global scope. No prompts, bodies, headers, or credentials
-  are shown. This provides operational visibility into current CPA activity.
+  are shown. The same fullscreen canvas control is available to viewers and
+  administrators, and native fullscreen exit remains available. This provides
+  operational visibility into current CPA activity.
 - **UC-2d — Review Live Flow model history.** As an admin or API key viewer, I
   select one of six calendar periods (Today, Yesterday, Current Week, Last Week,
   Current Month, Last Month) in the Live Flow period dropdown and see every
@@ -271,6 +275,8 @@ the SPA/embedding assets are public; everything else requires a session
 | `GET /api/usage/events` | Paginated request-level usage events with query filters. Default page size is 50; custom date ranges are capped at 90 days. |
 | `GET /api/usage/events/filter-options` | Dimension values available for filtering. |
 | `GET /api/usage/events/export` | Export filtered events. |
+| `POST /api/usage/events/import` | Administrators import CSV/XLSX usage-event exports and attach them to a selected identity and native API key. |
+
 | `POST /api/usage/events/request-log-download-token` + token-gated download | Short-lived tokens guarding request-log downloads (only when `CPA_REQUEST_LOG_ACCESS_ENABLED`). |
 | `GET /api/usage/overview` | Aggregated overview for a time window. |
 | `GET /api/usage/overview/realtime` | Realtime overview snapshot. |

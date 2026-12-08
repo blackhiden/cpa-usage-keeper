@@ -388,7 +388,8 @@ web/
 │   │   ├── model-gnn/              # Provider Model GNN (permanent)
 │   │   │   └── ProviderModelGNNPanel.tsx (React Flow + Reagraph)
 │   │   ├── usage/                  # Live Flow WebSocket
-│   │   │   ├── LiveFlowPanel.tsx
+│   │   │   ├── LiveFlowPanel.tsx   # shared admin/viewer canvas + fullscreen control
+│   │   │   ├── LiveFlowPanel.module.scss
 │   │   │   ├── FlowTopology.tsx    # ring layout, active-block z-index
 │   │   │   └── nodes/, edges/
 │   │   ├── live-flow/              # Live Flow period history (fork)
@@ -513,7 +514,7 @@ web/
 | Where is GNN feature? | Backend: `internal/gnn/`, Frontend: `web/src/features/model-gnn/` |
 | Where is Live Flow history? | Backend: `internal/liveflow/` + `internal/repository/liveflow_models.go`, Frontend: `web/src/features/live-flow/` |
 | Where are Live Flow blocks named? | Alias first, real model fallback: `COALESCE(NULLIF(TRIM(model_alias),''), model)` in `internal/repository/liveflow_models.go`, live events folded via `buildLiveFlowAliasMap` in `web/src/features/live-flow/merge.ts` |
-| Where is Live Flow canvas layout? | `web/src/features/usage/FlowTopology.tsx` (`liveFlowRingRadius`, `liveFlowNodeZIndex`) |
+| Where is Live Flow canvas layout and fullscreen control? | Layout: `web/src/features/usage/FlowTopology.tsx` (`liveFlowRingRadius`, `liveFlowNodeZIndex`); shared Fullscreen API control: `web/src/features/usage/LiveFlowPanel.tsx` + `LiveFlowPanel.module.scss` |
 | Where is ranking? | Backend: `internal/ranking/`, Frontend: `web/src/features/ranking/` (admin `/ranking` tab in `UsagePage`; viewer `/key-ranking` in `KeyRankingPage`, both rendering the shared `RankingPage` + `ModelRankingSection` pair) |
 | Where are Telegram failure notifications? | Backend: `internal/telegram/` (contract, `FailureStore`, limiter) + `internal/telegram/httpapi/` (settings in `internal/adminsettings/`, wiring in `internal/api/telegram_wiring.go`), Frontend: `web/src/features/model-test/` + `web/src/components/usage/AdminSettingsCard.tsx` |
 

@@ -86,6 +86,7 @@ damaged. `Legacy` exists only to resolve older prose references.
 | `PF-09` | §8 | Model Test Failure Telegram Notifications | Permanent | `internal/telegram`, `internal/adminsettings`, `web/src/features/model-test` | `SPECIFICATION.md` UC-17 | §5.9 |
 | `PF-10` | §9 | Model Ranking on `/ranking` | Permanent | `internal/modelranking`, `internal/repository`, `web/src/features/model-ranking` | `SPECIFICATION.md` UC-9a/9b | §5.10 |
 | `PF-11` | §10 | Model Ranking Top Spender Column | Permanent | `internal/modelranking`, `internal/repository/model_ranking_rollup.go`, `web/src/features/model-ranking` | `SPECIFICATION.md` §6.6 | §5.11 |
+| `PF-12` | new in this revision | API Key Viewer Tab Routing | Permanent | `web/src/App.tsx`, `web/src/features/key-viewer`, `web/src/pages` | `SPECIFICATION.md` UC-13/15/16 | §5.12 |
 
 ---
 
@@ -126,7 +127,7 @@ Verification:
 
 Rules for record edits:
 
-- **Append-only IDs.** `PF-12` is next; `PF-07` never becomes something else.
+- **Append-only IDs.** `PF-13` is next; `PF-07` never becomes something else.
 - **No silent weakening.** Changing an invariant is a §1 decision, even if the
   code still compiles.
 - **No path-only protection.** A file existing is not enough; name the mount
@@ -230,37 +231,51 @@ into the UI. No scope toggle may be reintroduced.
 
 **Protected contract:** Authenticated Live Flow relay and dashboard pages show
 CPA's metadata-only request stream with lifecycle trails, plus persistent
-per-model history for six selectable calendar periods. The relay contract must
-not change and the canvas must stay mounted before traffic arrives.
+per-model history for six selectable calendar periods. Both `/live-flow` and
+`/key-live-flow` must provide a fullscreen control that expands only the diagram
+viewport. Its exit control remains available in fullscreen, and browser-driven
+fullscreen changes (including Escape) must synchronize the control state. The
+relay contract must not change and the canvas must stay mounted before traffic
+arrives.
 
 - **Backend relay:** `GET /api/v1/live-flow/ws` (`internal/api/live_flow.go`)
 - **Backend history:** `GET /api/v1/live-flow/models?period=<value>`
   (`internal/liveflow/`, `internal/liveflow/httpapi/`,
   `internal/repository/liveflow_models.go`)
 - **Frontend:** `/live-flow` and `/key-live-flow` pages;
-  `web/src/features/usage/LiveFlowPanel.tsx`, `liveFlow.ts`, `FlowTopology.tsx`;
-  `web/src/features/live-flow/` (types, API client, alias-aware merge, trend,
-  period select); `web/src/pages/KeyLiveFlowPage.tsx`
+  `web/src/features/usage/LiveFlowPanel.tsx`, `LiveFlowPanel.module.scss`,
+  `liveFlow.ts`, `FlowTopology.tsx`; `web/src/features/live-flow/` (types, API
+  client, alias-aware merge, trend, period select);
+  `web/src/pages/KeyLiveFlowPage.tsx`; fullscreen glyphs in
+  `web/src/components/ui/icons.tsx`; `usage_stats.live_flow_enter_fullscreen` and
+  `usage_stats.live_flow_exit_fullscreen` in all three locales.
 - **Features:** generation-only stream; amber pending → green success / red
   failure trails; model fidelity; six periods (today, yesterday, current week,
   previous week, current month, previous month); per-period model count, request
-  total, and previous-period trend.
+  total, and previous-period trend; fullscreen diagram viewport on both routes.
 - **Alias naming (must survive):** blocks group by
   `COALESCE(NULLIF(TRIM(model_alias), ''), model)`; `source_models` is reported;
   `buildLiveFlowAliasMap` folds live events onto the alias block.
 - **Canvas layout (must survive):** `liveFlowRingRadius` grows with model count;
   `liveFlowNodeZIndex` (10 vs 1) plus `live-flow-node-active` keeps active blocks
-  above idle neighbours.
+  above idle neighbours. Fullscreen uses the actual canvas wrapper as its target,
+  retains its `IconButton` inside that target, and leaves period/status/history
+  chrome in the page.
 - **Invariants:** metadata only — no prompts, bodies, headers, or credentials;
   history is on-demand over `usage_events` (generation only, reader pool, bounded
   `LIMIT`); no new table, no background runner; `usage_events_archive` is never
-  queried; history shares the relay's admin + viewer authorization.
+  queried; history shares the relay's admin + viewer authorization. Fullscreen
+  uses the browser Fullscreen API, only targets the diagram viewport, releases
+  and restores the root scrollbar gutter, and reacts to `fullscreenchange` rather
+  than overriding native Escape behavior.
 - **Documentation:** `ARCHITECTURE.md` §4/§7, `SPECIFICATION.md` UC-2a/2c/2d,
-  `CHANGELOG.md`, `session.md`, `CODE_GRAPH.md`.
+  `CHANGELOG.md`, `session.md`, `CODE_GRAPH.md`, `README.md` / `README.zh.md`,
+  `web/src/features/usage/README.md`.
 - **Verification:** §5.4; `go test ./internal/liveflow/...`,
   `go test ./internal/repository/test -run TestListLiveFlowModels`,
   `go test ./internal/api/test -run TestLiveFlowModels`,
-  `npx vitest run src/features/live-flow src/features/usage`.
+  `npx vitest run src/features/live-flow src/features/usage`,
+  `npx vitest run src/features/usage/test/LiveFlowPanel.test.tsx`.
 
 ### PF-05 — API Key Viewer Enhancements
 
@@ -522,6 +537,49 @@ leader rule, or exposing the raw key requires §1.
 - **Verification:** §5.11; `go test ./internal/modelranking/... ./internal/repository/...`,
   `npm --prefix ./web run test -- src/features/model-ranking src/i18n/test/modelRankingTranslations.test.ts`.
 
+### PF-12 — API Key Viewer Tab Routing
+
+**Status:** Permanent
+**Legacy:** new in this revision
+**Introduced:** 2026-12-05 — `ddd2e525 fix(key-viewer): route viewer tabs via
+single switch`, merged into `dev` via
+`27071e30c4e1075c114239a30ca58292a2175724`
+
+**Protected contract:** Every API-key viewer navbar entry renders its own page.
+`/key-overview`, `/key-realtime`, `/key-analysis`, `/key-ranking`, `/key-events`,
+`/key-live-flow`, and `/models` must each mount their dedicated page, and no
+route may silently fall back to Overview. The viewer page switch must not be
+removed, renamed, hidden, or replaced.
+
+- **Owner domains and files:** `web/src/App.tsx` (viewer branch),
+  `web/src/features/key-viewer/navigation.ts` (`KEY_VIEWER_PAGE_PATHS`,
+  `isKeyViewerPath`), `web/src/features/key-viewer/KeyViewerShell.tsx` (navbar
+  items), and the pages `web/src/pages/KeyOverviewPage.tsx`,
+  `KeyAnalysisPage.tsx`, `KeyRankingPage.tsx`, `KeyEventsPage.tsx`,
+  `KeyLiveFlowPage.tsx`, `KeyModelsPage.tsx`.
+- **Integration points:**
+  - `web/src/App.tsx`: `switch (keyViewerPath)` with a `case` for every
+    `KeyViewerPath`; `handleKeyViewerNavigate` writes the URL and the state.
+  - `web/src/features/key-viewer/KeyViewerShell.tsx`: `DashboardToolbar`
+    `items` built from `Object.keys(KEY_VIEWER_PAGE_PATHS)` and
+    `onNavigate={(page) => onNavigate(KEY_VIEWER_PAGE_PATHS[page])}`.
+  - `web/src/test/App.test.tsx`: the `it.each` over `/key-events`,
+    `/key-live-flow`, and `/models`.
+- **Invariants:**
+  - Exactly one `switch (keyViewerPath)` chooses the viewer page. No second
+    `page = ... ? ... : ...` fallback chain may reassign `page`: a chain that
+    only knows ranking/analysis/realtime silently renders Overview for the other
+    three routes (the 2026-12-05 regression).
+  - `KEY_VIEWER_PAGE_PATHS` stays the single route table and `isKeyViewerPath`
+    accepts every value in it, so `getRoleTargetPath` never normalizes a valid
+    viewer route to `/key-overview`.
+  - The CPAMC `?embed=cpamc` query survives viewer navigation
+    (`cpamcEmbedSearch()` in `handleKeyViewerNavigate`).
+  - Viewer scope stays session-derived; this record changes routing only.
+- **Documentation:** `SPECIFICATION.md` UC-13/15/16 and §5.3, `ARCHITECTURE.md`
+  §7, `AGENTS.md` §3, `CHANGELOG.md`, `session.md`.
+- **Verification:** §5.12; `npm --prefix ./web run test -- src/test/App.test.tsx`.
+
 ---
 
 ## 5. Merge gate (single source of truth)
@@ -584,6 +642,12 @@ need_grep internal/repository/liveflow_models.go 'model_alias'
 need_grep web/src/features/live-flow/merge.ts 'buildLiveFlowAliasMap'
 need_grep web/src/features/usage/FlowTopology.tsx 'liveFlowRingRadius'
 need_grep web/src/features/usage/FlowTopology.tsx 'liveFlowNodeZIndex'
+need_grep web/src/features/usage/LiveFlowPanel.tsx 'data-live-flow-fullscreen'
+need_grep web/src/features/usage/LiveFlowPanel.tsx 'fullscreenchange'
+need_grep web/src/features/usage/LiveFlowPanel.tsx 'scrollbar-gutter'
+need_grep web/src/features/usage/test/LiveFlowPanel.test.tsx 'enters and exits fullscreen on the canvas'
+need_grep web/src/components/ui/icons.tsx 'IconMaximize'
+need_grep web/src/i18n/index.ts 'live_flow_enter_fullscreen'
 need_grep web/src/lib/usageNavigation.ts "'live-flow'"
 
 # PF-05 — API Key Viewer Enhancements
@@ -593,11 +657,6 @@ need_file web/src/pages/KeyEventsPage.tsx
 need_file web/src/pages/KeyLiveFlowPage.tsx
 need_file web/src/pages/KeyModelsPage.tsx
 need_grep web/src/features/key-viewer/navigation.ts 'events'
-# One switch chooses the viewer page; a second fallback chain renders Overview.
-need_grep web/src/App.tsx "case '/key-events'"
-need_grep web/src/App.tsx "case '/key-live-flow'"
-need_grep web/src/App.tsx "case '/models'"
-need_no_grep web/src/App.tsx "keyViewerPath === '/key-analysis'"
 
 # PF-06 — AI Provider Table Redesign & Detail Navigation
 need_file web/src/components/usage/credentials/ProviderSummarySection.tsx
@@ -655,6 +714,22 @@ need_grep internal/modelranking/service.go 'ListModelRankingSpenders(ctx, db, st
 need_grep internal/modelranking/httpapi/routes.go 'LeaderboardOptions{ScopeKey: "", Provider: query.Get("provider"), IncludeTrend: true}'
 need_grep web/src/features/model-ranking/ModelRankingSection.tsx 'data-model-ranking-top-spender'
 need_grep web/src/i18n/index.ts 'top_spender_hint'
+
+# PF-12 — API Key Viewer Tab Routing
+# Every viewer route needs its own case; the default renders Overview.
+need_grep web/src/App.tsx "case '/key-realtime'"
+need_grep web/src/App.tsx "case '/key-analysis'"
+need_grep web/src/App.tsx "case '/key-ranking'"
+need_grep web/src/App.tsx "case '/key-events'"
+need_grep web/src/App.tsx "case '/key-live-flow'"
+need_grep web/src/App.tsx "case '/models'"
+need_grep web/src/App.tsx 'page="overview"'
+# A second fallback chain would overwrite the switch and render Overview.
+need_no_grep web/src/App.tsx "keyViewerPath === '/key-analysis'"
+need_grep web/src/features/key-viewer/navigation.ts "'/key-events'"
+need_grep web/src/features/key-viewer/navigation.ts "'/key-live-flow'"
+need_grep web/src/features/key-viewer/navigation.ts "'/models'"
+need_grep web/src/test/App.test.tsx 'instead of falling back to Overview'
 
 if [ "$fail" -ne 0 ]; then echo 'MERGE GATE FAILED'; exit 1; fi
 echo 'MERGE GATE PASSED'
@@ -743,12 +818,21 @@ Stop and request maintainer confirmation. Do not guess, do not choose “ours”
 
 ## 8. Revision history
 
-- **2026-12-05 — Viewer tab routing fix.** `web/src/App.tsx` rendered the
-  API-key viewer page twice: the `switch (keyViewerPath)` was immediately
+- **2026-12-08 — Live Flow fullscreen canvas (`PF-04`).** Added fullscreen
+  control requirements for both `/live-flow` and `/key-live-flow`: only the
+  diagram viewport expands, its exit button remains inside the fullscreen
+  element, and `fullscreenchange` synchronizes control state for native exits
+  such as Escape. The PF-04 gate checks the shared component, event listener,
+  fullscreen test, icon, and locale key.
+- **2026-12-05 — Viewer tab routing fix (`PF-12`).** `web/src/App.tsx` rendered
+  the API-key viewer page twice: the `switch (keyViewerPath)` was immediately
   overwritten by a legacy fallback chain that only knew ranking/analysis/
   realtime, so `/key-events`, `/key-live-flow`, and `/models` rendered Overview.
-  The chain is removed; PF-05 now records the single-switch invariant and the §5
-  gate asserts the three cases and forbids the chain.
+  The chain is removed (`ddd2e525 fix(key-viewer): route viewer tabs via single
+  switch`, merged into `dev` via
+  `27071e30c4e1075c114239a30ca58292a2175724`). Added the `PF-12` record and its
+  §5.12 gate, which asserts every viewer `case`, forbids the fallback chain, and
+  requires the `App.test.tsx` regression case.
 - **2026-12-02 — Wide-scoped viewer Model Ranking board.** The viewer Model
   Ranking board on `/key-ranking` is now wide-scoped (instance-wide): the viewer
   route serves the same board as `/ranking` and its Top spender is counted across
