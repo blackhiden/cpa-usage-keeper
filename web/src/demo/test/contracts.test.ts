@@ -169,6 +169,18 @@ describe('demo endpoint contracts', () => {
       ['GET /usage/events/export', () => ['/usage/events/export?range=7d&format=json']],
       ['GET /usage/events/:param/request-log', () => ['/usage/events/1/request-log']],
       ['POST /usage/events/:param/request-log/download-token', () => ['/usage/events/1/request-log/download-token', { method: 'POST' }]],
+      ['GET /key-events/filter-options', () => ['/key-events/filter-options']],
+      ['GET /key-events/:param/request-log', () => ['/key-events/1/request-log']],
+      ['POST /key-events/export', () => ['/key-events/export?range=7d&format=json', { method: 'POST' }]],
+      ['GET /usage/providers', () => ['/usage/providers']],
+      ['GET /usage/providers/:param/keys', () => ['/usage/providers/openai/keys']],
+      ['GET /usage/providers/:param/models', () => ['/usage/providers/openai/models']],
+      ['GET /live-flow/ws', () => ['/live-flow/ws']],
+      ['GET /admin-settings', () => ['/admin-settings']],
+      ['PUT /admin-settings', () => ['/admin-settings', write('PUT', { api_key: '', request_timeout_seconds: 30 })]],
+      ['POST /model-test', () => ['/model-test', write('POST', { model: 'demo-model', mode: 'regular' })]],
+      ['POST /model-test/notify', () => ['/model-test/notify', write('POST', { model: 'demo-model', mode: 'regular' })]],
+      ['POST /telegram/test-message', () => ['/telegram/test-message', { method: 'POST' }]],
     ])
 
     const adminProbes = new Map<string, (ctx: { eventId: string; cycleId: number; model: string; revision: number; recalcStart: string }) => [string, RequestInit?]>([
@@ -242,6 +254,7 @@ describe('demo endpoint contracts', () => {
       ['GET /key-analysis', () => ['/key-analysis?range=7d']],
       ['GET /key-analysis/latency', () => ['/key-analysis/latency?range=7d']],
       ['GET /key-activity', () => ['/key-activity?window=week']],
+      ['GET /key-events', () => ['/key-events?range=7d&page_size=10']],
     ])
 
     // 静态守卫：api.ts / startup.ts 新增的任何 apiPath 模板都必须在本守卫中被覆盖，否则立即失败。

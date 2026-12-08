@@ -495,6 +495,9 @@ export function createDemoTransport(clock: () => number = Date.now, options: Dem
     }
     if (path === '/ranking/avatars/catalog' && method === 'GET') return ranking.catalog(signal)
     if (path.startsWith('/ranking/avatars/') && method === 'GET') return ranking.image(path.slice('/ranking/avatars/'.length), signal)
+    if (path === '/key-events/filter-options' && method === 'GET') return error('Unsupported demo endpoint', 501)
+    if (/^\/key-events\/[^/]+\/request-log$/.test(path) && method === 'GET') return error('Unsupported demo endpoint', 501)
+    if (path === '/key-events/export' && method === 'POST') return error('Unsupported demo endpoint', 501)
     const keyOnly = role === 'api_key_viewer'
     if (keyOnly && !path.startsWith('/key-')) return error('Forbidden', 403)
     if (!keyOnly && path.startsWith('/key-')) return error('Forbidden', 403)
@@ -508,6 +511,7 @@ export function createDemoTransport(clock: () => number = Date.now, options: Dem
       if (method === 'GET' && (path === '/usage/analysis' || path === '/key-analysis')) return json(data.analysis(p, viewerScope))
       if (method === 'GET' && (path === '/usage/analysis/latency' || path === '/key-analysis/latency')) return json(data.latency(data.query(p, viewerScope)))
       if (method === 'GET' && path === '/usage/events') return json(data.page(p))
+      if (method === 'GET' && path === '/key-events') return json({ events: [], total_count: 0, page: 1, page_size: 50 })
       if (method === 'GET' && path === '/usage/events/live') return live(p, signal)
       if (method === 'GET' && path === '/usage/events/filters/models') return json({ models: distinct(data.all().map(e => e.model)).sort() } satisfies UsageEventModelFilterOptionsResponse)
       if (method === 'GET' && path === '/usage/events/filters/sources') {
