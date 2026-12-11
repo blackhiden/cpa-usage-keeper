@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Synchronized `upstream/main` at `b835dc56` into `dev`.** Merge commit
+  `5731ecb4` incorporated subscription billing, credential subscription renewal,
+  and subscription quota analysis while preserving fork-specific viewer masking,
+  protected request logs, Live Flow, ranking, model ranking, GNN, provider
+  grouping, and viewer routing. The `MERGE-PRESERVATION.md` §5 gate passed,
+  targeted suites passed, and `make verify` passed 285 frontend test files with
+  2549 tests passing and 2 skipped, plus lint, typecheck, and the production build.
+
 - **Synchronized `upstream/main` into `dev`.** Merged upstream commit `ffc50c13`
   (`feat(demo): add an interactive static Keeper demo (#758)`) with merge commit
   `52bb287d`, then fixed merge follow-ups in `4d0cada7` and `6c87997e`. Preserved
