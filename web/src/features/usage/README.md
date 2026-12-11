@@ -36,9 +36,12 @@ credentials. `CPA_MANAGEMENT_KEY` and `CPA_LIVE_FLOW_API_KEY` remain server-side
 an unrelated registry default.
 
 Root CPA publishes only generation traffic to this stream: `/chat/completions`
-requests are included, while other routes and WebSocket turns must carry an
-explicit `prompt` field. Authentication, token refresh, management, and other
-model-less background operations are excluded before they reach Keeper.
+requests are included, while other HTTP routes and WebSocket turns must carry a
+prompt-bearing `prompt`, `messages`, `input`, or `contents` field in the bounded
+leading JSON prefix. A large request may make that prefix incomplete JSON; CPA
+still classifies the visible field and replays the complete body unchanged to its
+handler. Authentication, token refresh, management, and model-less background
+operations are excluded before they reach Keeper.
 
 ## Root prerequisites
 

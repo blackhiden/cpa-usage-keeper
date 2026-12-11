@@ -1,5 +1,56 @@
-import { type AdminSettingsResponse, type UpdateAdminSettingsRequest, type AnalysisLatencyDiagnostics, type AnalysisResponse, type CredentialsManagementResponse, type AuthManagedSessionsResponse, type AuthSessionResponse, type CodexQuotaHistoryResponse, type CpaApiKeyDisplayItem, type CpaApiKeyOptionsResponse, type CpaApiKeySettingsResponse, type CpaApiKeysResponse, type ErrorEventsResponse, type ModelTestNotifyRequest, type ModelTestNotifyResponse, type ModelTestRequest, type ModelTestResult, type OverviewRealtimeBlock, type OverviewRealtimeWindow, type PricingSyncSource, type ProviderKeysResponse, type ProviderModelsResponse, type ProvidersResponse, type QuotaAutoRefreshSettings, type StatusResponse, type UpdateCheckResponse, type UsageActivityRequest, type UsageActivityResponse, type UsageEventModelFilterOptionsResponse, type UsageEventRequestLogResponse, type UsageEventSourceFilterOptionsResponse, type UsageEventsImportResponse, type UsageRangeRequest, type UsageIdentitiesPageResponse, type UsageIdentitiesResponse, type UsageEventsResponse, type UsageIdentity, type UsageIdentityAuthType, type UsageOverviewComparisons, type UsageOverviewResponse, type UsageQuotaCacheResponse, type UsageQuotaInspectionStatusResponse, type UsageQuotaRefreshResponse, type UsageQuotaRefreshTaskResponse, type UsageQuotaResetCreditsResponse, type UsageQuotaResetResponse, type UsageSourceFilterOption, type VersionResponse } from './types'
-import type { DeletePricingModelResponse, ModelPricingConfig, PricingErrorResponse, PricingFieldError, PricingModelOptionsResponse, PricingModelsResponse, PricingRecalculationOptions, PricingRecalculationTask, PricingSyncApplyRequest, PricingSyncApplyResponse, PricingSyncFetchResponse, SavePricingModelResponse, StartPricingRecalculationRequest, StartPricingRecalculationResponse, UsageIdentityModelsRange, UsageIdentityModelsResponse } from './types'
+import { 
+  type AdminSettingsResponse,
+  type UpdateAdminSettingsRequest,
+  type AnalysisLatencyDiagnostics,
+  type AnalysisResponse,
+  type CredentialsManagementResponse,
+  type AuthManagedSessionsResponse,
+  type AuthSessionResponse,
+  type CodexQuotaHistoryResponse,
+  type CpaApiKeyDisplayItem,
+  type CpaApiKeyOptionsResponse,
+  type CpaApiKeySettingsResponse,
+  type CpaApiKeysResponse,
+  type ErrorEventsResponse,
+  type ModelTestNotifyRequest,
+  type ModelTestNotifyResponse,
+  type ModelTestRequest,
+  type ModelTestResult,
+  type OverviewRealtimeBlock,
+  type OverviewRealtimeWindow,
+  type PricingSyncSource,
+  type ProviderKeysResponse,
+  type ProviderModelsResponse,
+  type ProvidersResponse,
+  type QuotaAutoRefreshSettings,
+  type StatusResponse,
+  type SubscriptionQuotaAnalysisResponse,
+  type UpdateCheckResponse,
+  type UsageActivityRequest,
+  type UsageActivityResponse,
+  type UsageEventModelFilterOptionsResponse,
+  type UsageEventRequestLogResponse,
+  type UsageEventSourceFilterOptionsResponse,
+  type UsageEventsImportResponse,
+  type UsageRangeRequest,
+  type UsageIdentitiesPageResponse,
+  type UsageIdentitiesResponse,
+  type UsageEventsResponse,
+  type UsageIdentity,
+  type UsageIdentityAuthType,
+  type UsageOverviewComparisons,
+  type UsageQuotaResetSelection,
+  type UsageOverviewResponse,
+  type UsageQuotaCacheResponse,
+  type UsageQuotaInspectionStatusResponse,
+  type UsageQuotaRefreshResponse,
+  type UsageQuotaRefreshTaskResponse,
+  type UsageQuotaResetCreditsResponse,
+  type UsageQuotaResetResponse,
+  type UsageSourceFilterOption,
+  type VersionResponse 
+} from './types'
+import type { DeletePricingModelResponse, ModelPricingConfig, PricingErrorResponse, PricingFieldError, PricingModelOptionsResponse, PricingModelsResponse, PricingRecalculationOptions, PricingRecalculationTask, PricingSyncApplyRequest, PricingSyncApplyResponse, PricingSyncFetchResponse, SavePricingModelResponse, StartPricingRecalculationRequest, StartPricingRecalculationResponse, UsageIdentityModelsRange, UsageIdentityModelsResponse, UsageSubscriptionBillingInput, UsageSubscriptionBillingRenewResponse, UsageSubscriptionBillingSnapshot } from './types'
 import { isCPAMCEmbed } from '@/embed/cpamcEmbed'
 import { resolveUsageRequestRange } from '@/utils/usage/rangeQuery'
 
@@ -738,7 +789,7 @@ export async function exportKeyEvents(request: UsageRangeRequest, format: UsageE
   }
 }
 
-export const USAGE_IDENTITY_PAGE_SORTS = ['priority', 'total_requests', 'total_tokens', 'last_used_at', 'success_rate'] as const
+export const USAGE_IDENTITY_PAGE_SORTS = ['priority', 'total_requests', 'total_tokens', 'last_used_at', 'success_rate', 'subscription_period_end'] as const
 export type UsageIdentityPageSort = typeof USAGE_IDENTITY_PAGE_SORTS[number]
 
 export interface FetchUsageIdentitiesPageOptions {
@@ -816,6 +867,51 @@ export async function updateUsageIdentityAlias(id: string, alias: string | null)
   })
   if (!response.ok) {
     await parseApiError(response, `Failed to update usage identity alias: ${response.status}`)
+  }
+  return response.json()
+}
+
+/** expectedPeriodEnd 是编辑框打开时看到的到期时间，未设置时为 null；与当前不一致时后端返回 409。 */
+export async function updateUsageIdentitySubscriptionBilling(id: string, input: UsageSubscriptionBillingInput, expectedPeriodEnd: string | null): Promise<UsageIdentity> {
+  const response = await apiFetch(apiPath(`/usage/identities/${encodeURIComponent(id)}/subscription-billing`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...input, expected_period_end: expectedPeriodEnd }),
+  })
+  if (!response.ok) {
+    await parseApiError(response, `Failed to update subscription: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function clearUsageIdentitySubscriptionBilling(id: string): Promise<UsageIdentity> {
+  const response = await apiFetch(apiPath(`/usage/identities/${encodeURIComponent(id)}/subscription-billing`), { method: 'DELETE' })
+  if (!response.ok) {
+    await parseApiError(response, `Failed to clear subscription: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function renewUsageIdentitySubscriptionBilling(id: string, expectedPeriodEnd: string): Promise<UsageSubscriptionBillingRenewResponse> {
+  const response = await apiFetch(apiPath(`/usage/identities/${encodeURIComponent(id)}/subscription-billing/renew`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expected_period_end: expectedPeriodEnd }),
+  })
+  if (!response.ok) {
+    await parseApiError(response, `Failed to renew subscription: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function undoUsageIdentitySubscriptionBillingRenewal(id: string, expectedPeriodEnd: string, previous: UsageSubscriptionBillingSnapshot): Promise<UsageIdentity> {
+  const response = await apiFetch(apiPath(`/usage/identities/${encodeURIComponent(id)}/subscription-billing/undo`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expected_period_end: expectedPeriodEnd, previous }),
+  })
+  if (!response.ok) {
+    await parseApiError(response, `Failed to undo subscription renewal: ${response.status}`)
   }
   return response.json()
 }
@@ -996,13 +1092,16 @@ export async function startUsageQuotaInspection(signal?: AbortSignal): Promise<U
 }
 
 
-export async function resetUsageQuota(authIndex: string, signal?: AbortSignal, grantId?: string, organizationId?: string): Promise<UsageQuotaResetResponse> {
+export async function resetUsageQuota(authIndex: string, signal?: AbortSignal, selection?: UsageQuotaResetSelection): Promise<UsageQuotaResetResponse> {
+  const params = selection && ('creditId' in selection
+    ? { credit_id: selection.creditId }
+    : { grant_id: selection.grantId, organization_id: selection.organizationId })
   const response = await apiFetch(apiPath('/quota/reset'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ auth_index: authIndex, ...(grantId ? { grant_id: grantId, organization_id: organizationId } : {}) }),
+    body: JSON.stringify({ auth_index: authIndex, ...params }),
     signal,
   })
   if (!response.ok) {
@@ -1131,6 +1230,14 @@ export async function fetchAnalysisLatency(request: UsageRangeRequest, signal?: 
   const response = await apiFetch(`${apiPath('/usage/analysis/latency')}${query ? `?${query}` : ''}`, { signal })
   if (!response.ok) {
     await parseApiError(response, `Failed to load analysis latency: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function fetchAnalysisSubscriptionQuotas(signal?: AbortSignal): Promise<SubscriptionQuotaAnalysisResponse> {
+  const response = await apiFetch(apiPath('/usage/analysis/subscription-quotas'), { signal })
+  if (!response.ok) {
+    await parseApiError(response, `Failed to load subscription quota analysis: ${response.status}`)
   }
   return response.json()
 }
