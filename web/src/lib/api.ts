@@ -24,6 +24,7 @@ import {
   type ProvidersResponse,
   type QuotaAutoRefreshSettings,
   type StatusResponse,
+  type SubscriptionQuotaAnalysisResponse,
   type UpdateCheckResponse,
   type UsageActivityRequest,
   type UsageActivityResponse,
@@ -49,7 +50,7 @@ import {
   type UsageSourceFilterOption,
   type VersionResponse 
 } from './types'
-import type { DeletePricingModelResponse, ModelPricingConfig, PricingErrorResponse, PricingFieldError, PricingModelOptionsResponse, PricingModelsResponse, PricingRecalculationOptions, PricingRecalculationTask, PricingSyncApplyRequest, PricingSyncApplyResponse, PricingSyncFetchResponse, SavePricingModelResponse, StartPricingRecalculationRequest, StartPricingRecalculationResponse, UsageIdentityModelsRange, UsageIdentityModelsResponse } from './types'
+import type { DeletePricingModelResponse, ModelPricingConfig, PricingErrorResponse, PricingFieldError, PricingModelOptionsResponse, PricingModelsResponse, PricingRecalculationOptions, PricingRecalculationTask, PricingSyncApplyRequest, PricingSyncApplyResponse, PricingSyncFetchResponse, SavePricingModelResponse, StartPricingRecalculationRequest, StartPricingRecalculationResponse, UsageIdentityModelsRange, UsageIdentityModelsResponse, UsageSubscriptionBillingInput, UsageSubscriptionBillingRenewResponse, UsageSubscriptionBillingSnapshot } from './types'
 import { isCPAMCEmbed } from '@/embed/cpamcEmbed'
 import { resolveUsageRequestRange } from '@/utils/usage/rangeQuery'
 
@@ -788,7 +789,7 @@ export async function exportKeyEvents(request: UsageRangeRequest, format: UsageE
   }
 }
 
-export const USAGE_IDENTITY_PAGE_SORTS = ['priority', 'total_requests', 'total_tokens', 'last_used_at', 'success_rate'] as const
+export const USAGE_IDENTITY_PAGE_SORTS = ['priority', 'total_requests', 'total_tokens', 'last_used_at', 'success_rate', 'subscription_period_end'] as const
 export type UsageIdentityPageSort = typeof USAGE_IDENTITY_PAGE_SORTS[number]
 
 export interface FetchUsageIdentitiesPageOptions {
@@ -866,6 +867,51 @@ export async function updateUsageIdentityAlias(id: string, alias: string | null)
   })
   if (!response.ok) {
     await parseApiError(response, `Failed to update usage identity alias: ${response.status}`)
+  }
+  return response.json()
+}
+
+/** expectedPeriodEnd 是编辑框打开时看到的到期时间，未设置时为 null；与当前不一致时后端返回 409。 */
+export async function updateUsageIdentitySubscriptionBilling(id: string, input: UsageSubscriptionBillingInput, expectedPeriodEnd: string | null): Promise<UsageIdentity> {
+  const response = await apiFetch(apiPath(`/usage/identities/${encodeURIComponent(id)}/subscription-billing`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...input, expected_period_end: expectedPeriodEnd }),
+  })
+  if (!response.ok) {
+    await parseApiError(response, `Failed to update subscription: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function clearUsageIdentitySubscriptionBilling(id: string): Promise<UsageIdentity> {
+  const response = await apiFetch(apiPath(`/usage/identities/${encodeURIComponent(id)}/subscription-billing`), { method: 'DELETE' })
+  if (!response.ok) {
+    await parseApiError(response, `Failed to clear subscription: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function renewUsageIdentitySubscriptionBilling(id: string, expectedPeriodEnd: string): Promise<UsageSubscriptionBillingRenewResponse> {
+  const response = await apiFetch(apiPath(`/usage/identities/${encodeURIComponent(id)}/subscription-billing/renew`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expected_period_end: expectedPeriodEnd }),
+  })
+  if (!response.ok) {
+    await parseApiError(response, `Failed to renew subscription: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function undoUsageIdentitySubscriptionBillingRenewal(id: string, expectedPeriodEnd: string, previous: UsageSubscriptionBillingSnapshot): Promise<UsageIdentity> {
+  const response = await apiFetch(apiPath(`/usage/identities/${encodeURIComponent(id)}/subscription-billing/undo`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expected_period_end: expectedPeriodEnd, previous }),
+  })
+  if (!response.ok) {
+    await parseApiError(response, `Failed to undo subscription renewal: ${response.status}`)
   }
   return response.json()
 }
@@ -1184,6 +1230,14 @@ export async function fetchAnalysisLatency(request: UsageRangeRequest, signal?: 
   const response = await apiFetch(`${apiPath('/usage/analysis/latency')}${query ? `?${query}` : ''}`, { signal })
   if (!response.ok) {
     await parseApiError(response, `Failed to load analysis latency: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function fetchAnalysisSubscriptionQuotas(signal?: AbortSignal): Promise<SubscriptionQuotaAnalysisResponse> {
+  const response = await apiFetch(apiPath('/usage/analysis/subscription-quotas'), { signal })
+  if (!response.ok) {
+    await parseApiError(response, `Failed to load subscription quota analysis: ${response.status}`)
   }
   return response.json()
 }

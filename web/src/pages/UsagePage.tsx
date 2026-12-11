@@ -1,14 +1,15 @@
 import { ChartLifecycleProvider, useChartRefresh, type ChartRefreshSignal } from '@/components/usage/charts/chartLifecycle';
 import { CredentialFirstRevealContext, useFirstRevealGate, useFirstRevealRegistry } from '@/components/usage/FirstRevealMotion';
 import { CredentialEditModal } from '@/components/usage/credentials/CredentialEditModal';
+import type { SubscriptionRenewal } from '@/components/usage/credentials/CredentialSubscriptionTimer';
 import { UsageComparisonCharts } from '@/components/usage/UsageComparisonCharts';
 import { useState, useMemo, useCallback, useEffect, useRef, type MouseEvent as ReactMouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, appPath, createUsageEventRequestLogDownloadURL, exportUsageEvents, fetchAnalysis, fetchAnalysisLatency, fetchAuthSessions, fetchCpaApiKeyOptions, fetchCpaApiKeySettings, fetchStatus, fetchUpdateCheck, fetchUsageEventModelFilterOptions, fetchUsageEventRequestLog, fetchUsageEventSourceFilterOptions, fetchUsageIdentity, fetchVersion, isCostsBusy, isUsageRangeBoundsConflict, logout, revokeAuthSession, updateAuthSessionAlias, updateCpaApiKeyAlias, type UsageEventsExportFormat, type CpaApiKeyOptionsRequest } from '@/lib/api';
+import { ApiError, appPath, createUsageEventRequestLogDownloadURL, exportUsageEvents, fetchAnalysis, fetchAnalysisLatency, fetchAnalysisSubscriptionQuotas, fetchAuthSessions, fetchCpaApiKeyOptions, fetchCpaApiKeySettings, fetchStatus, fetchUpdateCheck, fetchUsageEventModelFilterOptions, fetchUsageEventRequestLog, fetchUsageEventSourceFilterOptions, fetchUsageIdentity, fetchVersion, isCostsBusy, isUsageRangeBoundsConflict, logout, revokeAuthSession, updateAuthSessionAlias, updateCpaApiKeyAlias, type UsageEventsExportFormat, type CpaApiKeyOptionsRequest } from '@/lib/api';
 import { useScopedAPIKeyOptions } from '@/components/usage/hooks/useScopedAPIKeyOptions';
 import { useRequestEventsFeed } from '@/components/usage/useRequestEventsFeed';
 import { useModelPricingData } from '@/components/usage/hooks/useModelPricingData';
-import type { AnalysisLatencyDiagnostics, AnalysisResponse, AuthManagedSessionItem, CpaApiKeyOption, CpaApiKeySettingsItem, CpaApiKeySettingsResponse, OverviewRealtimeWindow, StatusResponse, UsageCustomRange, UsageEvent, UsageEventRequestLogResponse, UsageEventsImportResponse, UsageSourceFilterOption, UsageTimeRange, VersionResponse } from '@/lib/types';
+import type { AnalysisLatencyDiagnostics, AnalysisResponse, AuthManagedSessionItem, CpaApiKeyOption, CpaApiKeySettingsItem, CpaApiKeySettingsResponse, OverviewRealtimeWindow, StatusResponse, SubscriptionQuotaAnalysisResponse, UsageCustomRange, UsageEvent, UsageEventRequestLogResponse, UsageEventsImportResponse, UsageIdentity, UsageSourceFilterOption, UsageTimeRange, VersionResponse } from '@/lib/types';
 import { DEFAULT_USAGE_TAB, getUsageTabPath, handleUsageTabKeyActivation, resolveInitialUsageTab, shouldHandleUsageNavigation, USAGE_TAB_OPTIONS, type UsageTab } from '@/lib/usageNavigation';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
@@ -1029,6 +1030,10 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
   const analysisRequestControllerRef = useRef<AbortController | null>(null);
   const analysisLoadedScopeRef = useRef<string | null>(null);
   const analysisLatencyLoadedScopeRef = useRef<string | null>(null);
+  const [subscriptionQuotasLoading, setSubscriptionQuotasLoading] = useState(false);
+  const [subscriptionQuotasError, setSubscriptionQuotasError] = useState('');
+  const [subscriptionQuotasData, setSubscriptionQuotasData] = useState<SubscriptionQuotaAnalysisResponse | null>(null);
+  const subscriptionQuotasRequestControllerRef = useRef<AbortController | null>(null);
 
   const tabOptions = useMemo(
     () => getUsageTabOptions(t, { includeRanking: !isEmbeddedInCPAMC, includeLiveFlow: !isEmbeddedInCPAMC, rankingEnabled }),
@@ -1296,6 +1301,38 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
       analysisRequestControllerRef.current = null;
     }
   }, [apiKeyFilterReady, onAuthRequired, recoverRangeBoundsConflict, requestApiKeyId, t, usageRangeQuery]);
+
+  // 订阅限额等效价值按各自周周期独立统计，不随时间范围或 API Key 筛选重拉，也不塞入 loadAnalysisSections。
+  const loadSubscriptionQuotas = useCallback(async () => {
+    subscriptionQuotasRequestControllerRef.current?.abort();
+    const controller = new AbortController();
+    subscriptionQuotasRequestControllerRef.current = controller;
+
+    setSubscriptionQuotasLoading(true);
+    setSubscriptionQuotasError('');
+
+    try {
+      const response = await fetchAnalysisSubscriptionQuotas(controller.signal);
+      if (subscriptionQuotasRequestControllerRef.current !== controller) return;
+      setSubscriptionQuotasData(response);
+    } catch (error) {
+      if (controller.signal.aborted || subscriptionQuotasRequestControllerRef.current !== controller) return;
+      if (error instanceof ApiError && error.status === 401) {
+        onAuthRequired?.();
+        return;
+      }
+      setSubscriptionQuotasError(
+        isCostsBusy(error)
+          ? 'COSTS_BUSY'
+          : error instanceof Error ? error.message : 'SUBSCRIPTION_QUOTAS_LOAD_FAILED',
+      );
+    } finally {
+      if (subscriptionQuotasRequestControllerRef.current === controller) {
+        subscriptionQuotasRequestControllerRef.current = null;
+        setSubscriptionQuotasLoading(false);
+      }
+    }
+  }, [onAuthRequired]);
 
   useEffect(() => {
     try {
@@ -1640,12 +1677,25 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
     setCredentialDetailSelection((current) => current?.row.identity.id === id ? updateCredentialDetailStats(current, updated) : current);
   }, [credentialsData]);
 
+  // 抽屉内续订或撤销结束后（包括被他人改过而返回冲突），再按 ID 读取一次详情，覆盖凭证不在当前分页时的快照。
+  const handleCredentialDetailSubscriptionRenew = useCallback(async (identity: UsageIdentity) => {
+    const renewal = await credentialsData.renewCredentialSubscription(identity);
+    void refreshCredentialDetail();
+    return renewal;
+  }, [credentialsData, refreshCredentialDetail]);
+
+  const handleCredentialDetailSubscriptionUndo = useCallback(async (identity: UsageIdentity, renewal: SubscriptionRenewal) => {
+    await credentialsData.undoCredentialSubscriptionRenewal(identity, renewal);
+    void refreshCredentialDetail();
+  }, [credentialsData, refreshCredentialDetail]);
+
   const currentCredentialDetailSelection = useMemo<CredentialDetailSelection | null>(() => {
     if (!credentialDetailSelection) return null;
     const id = credentialDetailSelection.row.identity.id;
     if (credentialDetailSelection.kind === 'credential') {
       const row = credentialsData.credentialRows.find((item) => item.identity.id === id);
-      return row ? updateCredentialDetailStats({ kind: 'credential', row }, { ...credentialDetailSelection.row.identity, priority: row.identity.priority }) : credentialDetailSelection;
+      // 列表行里的订阅信息来自续订、撤销和编辑的最新写入结果，优先于详情打开时的快照。
+      return row ? updateCredentialDetailStats({ kind: 'credential', row }, { ...credentialDetailSelection.row.identity, priority: row.identity.priority, subscription_billing: row.identity.subscription_billing }) : credentialDetailSelection;
     }
     const row = credentialsData.aiProviderRows.find((item) => item.identity.id === id);
     return row ? updateCredentialDetailStats({ kind: 'ai-provider', row }, { ...credentialDetailSelection.row.identity, priority: row.identity.priority }) : credentialDetailSelection;
@@ -1696,7 +1746,7 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
       return;
     }
     if (activeTab === 'analysis') {
-      await loadAnalysis();
+      await Promise.all([loadAnalysis(), loadSubscriptionQuotas()]);
       return;
     }
     if (activeTab === 'models') {
@@ -1708,7 +1758,7 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
       return;
     }
     await Promise.all([loadUsage(), loadActivity(), loadComparisons({ onLoaded: markComparisonsLoaded })]);
-  }, [activeTab, apiKeyFilterReady, credentialSectionVisibility.enabled, loadActivity, loadAnalysis, loadApiKeySettings, loadAuthSessions, loadComparisons, loadEventFilterOptions, loadEvents, loadRealtime, loadUsage, refreshCredentialDetail, refreshCredentials, refreshRanking, markComparisonsLoaded]);
+  }, [activeTab, apiKeyFilterReady, credentialSectionVisibility.enabled, loadActivity, loadAnalysis, loadApiKeySettings, loadAuthSessions, loadComparisons, loadEventFilterOptions, loadEvents, loadRealtime, loadSubscriptionQuotas, loadUsage, refreshCredentialDetail, refreshCredentials, refreshRanking, markComparisonsLoaded]);
 
   const refreshActiveTab = useCallback(async () => {
     if (!apiKeyFilterReady && shouldShowApiKeyFilter(activeTab)) return;
@@ -1856,6 +1906,20 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
       analysisRequestControllerRef.current = null;
     };
   }, [activeTab, loadAnalysis]);
+
+  useEffect(() => {
+    if (activeTab !== 'analysis') {
+      subscriptionQuotasRequestControllerRef.current?.abort();
+      subscriptionQuotasRequestControllerRef.current = null;
+      setSubscriptionQuotasLoading(false);
+      return;
+    }
+    void loadSubscriptionQuotas();
+    return () => {
+      subscriptionQuotasRequestControllerRef.current?.abort();
+      subscriptionQuotasRequestControllerRef.current = null;
+    };
+  }, [activeTab, loadSubscriptionQuotas]);
 
   useEffect(() => {
     if (activeTab !== 'settings') {
@@ -2292,6 +2356,15 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
                   latencyDiagnostics={analysisLatencyData}
                   latencyLoading={analysisLatencyLoading}
                   latencyError={analysisLatencyError}
+                  subscriptionQuotas={subscriptionQuotasData}
+                  subscriptionQuotasLoading={subscriptionQuotasLoading}
+                  subscriptionQuotasError={
+                    subscriptionQuotasError === 'COSTS_BUSY'
+                      ? t('usage_stats.costs_busy')
+                      : subscriptionQuotasError === 'SUBSCRIPTION_QUOTAS_LOAD_FAILED'
+                        ? t('usage_stats.analysis_subscription_quota_load_failed')
+                        : subscriptionQuotasError
+                  }
                   isDark={isDark}
                   isMobile={isMobile}
                 />
@@ -2434,6 +2507,9 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
                       statusPendingIdentityIds={credentialsData.credentialStatusPendingIdentityIds}
                       onToggleStatus={credentialsData.toggleCredentialStatus}
                       onSavePriority={credentialsData.saveCredentialPriority}
+                      subscriptionRenewals={credentialsData.subscriptionRenewals}
+                      onRenewSubscription={(row) => credentialsData.renewCredentialSubscription(row.identity)}
+                      onUndoSubscriptionRenewal={(row, renewal) => credentialsData.undoCredentialSubscriptionRenewal(row.identity, renewal)}
                       onRefreshInspectionStatus={credentialsData.refreshQuotaInspectionStatus}
                       onStartInspection={credentialsData.startQuotaInspection}
                       onAfterInvalidAccountAction={credentialsData.refresh}
@@ -2485,6 +2561,7 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
         key={`${credentialEditSelection.kind}:${credentialEditSelection.row.identity.id}`}
         selection={credentialEditSelection}
         fallbackFocusRef={credentialEditFallbackRef}
+        timeZone={credentialTimeZone}
         onClose={() => setCredentialEditSelection(null)}
         onSaveField={(change) => credentialsData.saveCredentialField(credentialEditSelection.kind, credentialEditSelection.row.identity.id, credentialEditSelection.row.identity.identity, change)}
         onSaved={() => {
@@ -2507,6 +2584,10 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
         onRequestLogClose={handleRequestLogClose}
         onRequestLogDownload={handleRequestLogDownload}
         requestLogDownloading={requestLogDownloading}
+        onEditSubscription={() => { if (currentCredentialDetailSelection) setCredentialEditSelection(currentCredentialDetailSelection); }}
+        subscriptionRenewals={credentialsData.subscriptionRenewals}
+        onRenewSubscription={handleCredentialDetailSubscriptionRenew}
+        onUndoSubscriptionRenewal={handleCredentialDetailSubscriptionUndo}
         onClose={handleCredentialDetailClose}
       />
       <RequestEventsImportModal
