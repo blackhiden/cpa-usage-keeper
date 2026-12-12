@@ -345,8 +345,8 @@ Key invariants:
   lower, shorter tone for `completed` events with `status >= 400`. The header
   speaker toggle is on by default, persists in `localStorage`, and is rate-limited
   to one sound per 250 ms. Its settings popover (`LiveFlowAudioSettings.tsx`)
-  provides volume, a visibility mode (always / hidden / visible), a per-model mute
-  list, and a sample preview. The toggle click unlocks the `AudioContext`; a
+  provides volume (default 100%), a visibility mode (always / hidden / visible), a
+  per-model mute list, and a sample preview. The toggle click unlocks the `AudioContext`; a
   reload with the preference on retries on the first pointer/key gesture. History
   loads and successful `completed` events never play a sound, and audio failures
   are swallowed so the stream is never affected.
