@@ -32,6 +32,17 @@
   accent-color: var(--primary-active);
 }
 
+.select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
 .value {
   min-width: 34px;
   color: var(--text-tertiary);

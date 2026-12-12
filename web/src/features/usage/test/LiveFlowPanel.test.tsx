@@ -21,18 +21,21 @@ const audioMocks = vi.hoisted(() => ({
   playSample: vi.fn(),
   resume: vi.fn(async () => {}),
   setVolume: vi.fn(),
+  setNotificationSound: vi.fn(),
   dispose: vi.fn(),
 }))
 
 vi.mock('../liveFlowAudio', () => ({
   LIVE_FLOW_AUDIO_STORAGE_KEY: 'live-flow-audio-enabled',
   readStoredLiveFlowAudioEnabled: () => true,
-  readStoredLiveFlowAudioVolume: () => 0.4,
+  readStoredLiveFlowAudioVolume: () => 1,
   readStoredLiveFlowAudioVisibility: () => 'always',
+  readStoredLiveFlowAudioNotification: () => 'hidup-jokowi',
   readStoredLiveFlowAudioMutedModels: () => [],
   storeLiveFlowAudioEnabled: vi.fn(),
   storeLiveFlowAudioVolume: vi.fn(),
   storeLiveFlowAudioVisibility: vi.fn(),
+  storeLiveFlowAudioNotification: vi.fn(),
   storeLiveFlowAudioMutedModels: vi.fn(),
   shouldPlayLiveFlowAudio: (enabled: boolean, visibility: string, muted: string[], model?: string) => {
     if (!enabled) return false
@@ -47,6 +50,7 @@ vi.mock('../liveFlowAudio', () => ({
     playSample: audioMocks.playSample,
     resume: audioMocks.resume,
     setVolume: audioMocks.setVolume,
+    setNotificationSound: audioMocks.setNotificationSound,
     dispose: audioMocks.dispose,
   }),
 }))
@@ -94,6 +98,7 @@ describe('LiveFlowPanel', () => {
     audioMocks.playSample.mockClear()
     audioMocks.resume.mockClear()
     audioMocks.setVolume.mockClear()
+    audioMocks.setNotificationSound.mockClear()
     audioMocks.dispose.mockClear()
     vi.stubGlobal('WebSocket', TestWebSocket)
     fullscreenElement = null
@@ -301,6 +306,22 @@ describe('LiveFlowPanel', () => {
       .find((button) => button.textContent === 'Play sample')
     await act(async () => sampleButton?.click())
     expect(audioMocks.playSample).toHaveBeenCalled()
+  })
+
+  it('changes the notification sound from the settings popover', async () => {
+    await act(async () => root.render(<LiveFlowPanel />))
+    const settingsButton = container.querySelector<HTMLButtonElement>('[data-live-flow-audio-settings]')
+    await act(async () => settingsButton?.click())
+    const select = container.querySelector<HTMLSelectElement>('#live-flow-audio-notification')
+    expect(select?.value).toBe('hidup-jokowi')
+
+    await act(async () => {
+      if (select) {
+        select.value = 'synth'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    })
+    expect(audioMocks.setNotificationSound).toHaveBeenCalledWith('synth')
   })
 
   it('skips the sound for a muted model', async () => {

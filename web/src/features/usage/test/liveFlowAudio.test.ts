@@ -9,14 +9,17 @@ import {
   LIVE_FLOW_AUDIO_STORAGE_KEY,
   readStoredLiveFlowAudioEnabled,
   readStoredLiveFlowAudioMutedModels,
+  readStoredLiveFlowAudioNotification,
   readStoredLiveFlowAudioVisibility,
   readStoredLiveFlowAudioVolume,
   shouldPlayLiveFlowAudio,
   storeLiveFlowAudioEnabled,
   storeLiveFlowAudioMutedModels,
+  storeLiveFlowAudioNotification,
   storeLiveFlowAudioVisibility,
   storeLiveFlowAudioVolume,
 } from '../liveFlowAudio'
+import { LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND } from '../notifications/audio'
 
 class FakeAudioParam {
   setValueAtTime = vi.fn()
@@ -48,9 +51,34 @@ class FakeAudioContext {
   constructor() { FakeAudioContext.instances.push(this) }
 }
 
+class FakeAudio {
+  static instances: FakeAudio[] = []
+  static failPlay = false
+  src: string
+  volume = 1
+  currentTime = 0
+  preload = ''
+  play = vi.fn(async () => {
+    if (FakeAudio.failPlay) throw new Error('blocked')
+  })
+  pause = vi.fn()
+  constructor(src: string) {
+    this.src = src
+    FakeAudio.instances.push(this)
+  }
+}
+
 function stubAudioContext() {
   FakeAudioContext.instances = []
   vi.stubGlobal('AudioContext', FakeAudioContext as unknown as typeof AudioContext)
+}
+
+function stubAudio() {
+  FakeAudioContext.instances = []
+  FakeAudio.instances = []
+  FakeAudio.failPlay = false
+  vi.stubGlobal('AudioContext', FakeAudioContext as unknown as typeof AudioContext)
+  vi.stubGlobal('Audio', FakeAudio as unknown as typeof Audio)
 }
 
 describe('live flow audio', () => {
@@ -78,10 +106,11 @@ describe('live flow audio', () => {
   })
 
   it('rate-limits bursts to one ping per interval', () => {
-    stubAudioContext()
+    stubAudio()
     let now = 0
     const audio = createLiveFlowAudio(() => now)
     expect(audio).not.toBeNull()
+    audio?.setNotificationSound('synth')
     audio?.play()
     audio?.play()
     expect(FakeAudioContext.instances[0].createOscillator).toHaveBeenCalledTimes(2)
@@ -91,8 +120,9 @@ describe('live flow audio', () => {
   })
 
   it('resumes a suspended context before playing', () => {
-    stubAudioContext()
+    stubAudio()
     const audio = createLiveFlowAudio(() => 0)
+    audio?.setNotificationSound('synth')
     void audio?.resume()
     const context = FakeAudioContext.instances[0]
     context.state = 'suspended'
@@ -101,15 +131,16 @@ describe('live flow audio', () => {
   })
 
   it('closes the context on dispose', () => {
-    stubAudioContext()
+    stubAudio()
     const audio = createLiveFlowAudio(() => 0)
+    audio?.setNotificationSound('synth')
     audio?.play()
     const context = FakeAudioContext.instances[0]
     audio?.dispose()
     expect(context.close).toHaveBeenCalled()
   })
 
-  it('round-trips volume, visibility, and muted models', () => {
+  it('round-trips volume, visibility, notification, and muted models', () => {
     const storage = new Map<string, string>()
     const adapter = {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -121,6 +152,9 @@ describe('live flow audio', () => {
     expect(readStoredLiveFlowAudioVisibility(adapter)).toBe('always')
     storeLiveFlowAudioVisibility(adapter, 'hidden')
     expect(readStoredLiveFlowAudioVisibility(adapter)).toBe('hidden')
+    expect(readStoredLiveFlowAudioNotification(adapter)).toBe(LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND)
+    storeLiveFlowAudioNotification(adapter, 'synth')
+    expect(readStoredLiveFlowAudioNotification(adapter)).toBe('synth')
     expect(readStoredLiveFlowAudioMutedModels(adapter)).toEqual([])
     storeLiveFlowAudioMutedModels(adapter, ['gpt-5', 'claude'])
     expect(readStoredLiveFlowAudioMutedModels(adapter)).toEqual(['gpt-5', 'claude'])
@@ -154,16 +188,47 @@ describe('live flow audio', () => {
     expect(oscillators[1].frequency.setValueAtTime).toHaveBeenCalledWith(220, expect.any(Number))
   })
 
-  it('plays both tones for the sample', () => {
-    stubAudioContext()
+  it('plays the default notification file', () => {
+    stubAudio()
     const audio = createLiveFlowAudio(() => 0)
+    audio?.play()
+    expect(FakeAudio.instances).toHaveLength(1)
+    expect(FakeAudio.instances[0].src).toContain('hidup-jokowi')
+  })
+
+  it('plays the selected notification file', () => {
+    stubAudio()
+    const audio = createLiveFlowAudio(() => 0)
+    audio?.setNotificationSound('jokowi-saya-akan-lawan')
+    audio?.play()
+    expect(FakeAudio.instances[0].src).toContain('jokowi-saya-akan-lawan')
+  })
+
+  it('falls back to the synth when the notification file cannot play', async () => {
+    stubAudio()
+    FakeAudio.failPlay = true
+    const audio = createLiveFlowAudio(() => 0)
+    audio?.play()
+    await Promise.resolve()
+    expect(FakeAudioContext.instances[0].createOscillator).toHaveBeenCalledTimes(2)
+  })
+
+  it('plays the notification sound and the failure tone for the sample', () => {
+    vi.useFakeTimers()
+    stubAudio()
+    const audio = createLiveFlowAudio(() => 0)
+    audio?.setNotificationSound('synth')
     audio?.playSample()
+    expect(FakeAudioContext.instances[0].createOscillator).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(350)
     expect(FakeAudioContext.instances[0].createOscillator).toHaveBeenCalledTimes(4)
+    vi.useRealTimers()
   })
 
   it('applies the configured volume to the gain peak', () => {
-    stubAudioContext()
+    stubAudio()
     const audio = createLiveFlowAudio(() => 0, 0.5)
+    audio?.setNotificationSound('synth')
     audio?.play()
     const context = FakeAudioContext.instances[0]
     const gain = context.createGain.mock.results[0].value as FakeGainNode
@@ -171,8 +236,9 @@ describe('live flow audio', () => {
   })
 
   it('updates the gain when the volume changes', () => {
-    stubAudioContext()
+    stubAudio()
     const audio = createLiveFlowAudio(() => 0, 0.5)
+    audio?.setNotificationSound('synth')
     audio?.setVolume(1)
     audio?.play()
     const context = FakeAudioContext.instances[0]

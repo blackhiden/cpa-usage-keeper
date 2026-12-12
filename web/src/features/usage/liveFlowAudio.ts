@@ -1,13 +1,20 @@
-// Optional "new request" ping for the Live Flow canvas. The sound is synthesized
-// with the Web Audio API so the feature ships without a binary asset, and it is
-// opt-in: the toggle is the user gesture that unlocks the AudioContext.
+// Optional "new request" notification for the Live Flow canvas. The default
+// notification is a bundled WebM sound; a synthesized Web Audio ping remains
+// available as an option. The feature is on by default: only an explicit
+// "false" turns it off.
+import {
+  LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND,
+  liveFlowNotificationSoundUrl,
+  type LiveFlowNotificationSound,
+} from './notifications/audio'
 
 export const LIVE_FLOW_AUDIO_STORAGE_KEY = 'live-flow-audio-enabled'
 export const LIVE_FLOW_AUDIO_VOLUME_STORAGE_KEY = 'live-flow-audio-volume'
 export const LIVE_FLOW_AUDIO_VISIBILITY_STORAGE_KEY = 'live-flow-audio-visibility'
 export const LIVE_FLOW_AUDIO_MUTED_MODELS_STORAGE_KEY = 'live-flow-audio-muted-models'
+export const LIVE_FLOW_AUDIO_NOTIFICATION_STORAGE_KEY = 'live-flow-audio-notification'
 export const LIVE_FLOW_AUDIO_MIN_INTERVAL_MS = 250
-export const LIVE_FLOW_AUDIO_DEFAULT_VOLUME = 0.4
+export const LIVE_FLOW_AUDIO_DEFAULT_VOLUME = 1
 export const LIVE_FLOW_AUDIO_MAX_GAIN = 0.2
 
 export type LiveFlowAudioVisibility = 'always' | 'hidden' | 'visible'
@@ -95,6 +102,31 @@ export function storeLiveFlowAudioVisibility(
   }
 }
 
+export function readStoredLiveFlowAudioNotification(
+  storage?: Pick<Storage, 'getItem'> | null,
+): LiveFlowNotificationSound {
+  if (!storage) return LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND
+  try {
+    const raw = storage.getItem(LIVE_FLOW_AUDIO_NOTIFICATION_STORAGE_KEY)
+    if (raw === 'hidup-jokowi' || raw === 'jokowi-saya-akan-lawan' || raw === 'synth') return raw
+    return LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND
+  } catch {
+    return LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND
+  }
+}
+
+export function storeLiveFlowAudioNotification(
+  storage: Pick<Storage, 'setItem'> | null | undefined,
+  sound: LiveFlowNotificationSound,
+): void {
+  if (!storage) return
+  try {
+    storage.setItem(LIVE_FLOW_AUDIO_NOTIFICATION_STORAGE_KEY, sound)
+  } catch {
+    // ignore
+  }
+}
+
 export function readStoredLiveFlowAudioMutedModels(storage?: Pick<Storage, 'getItem'> | null): string[] {
   if (!storage) return []
   try {
@@ -146,12 +178,14 @@ export interface LiveFlowAudio {
   playSample(): void
   resume(): Promise<void>
   setVolume(volume: number): void
+  setNotificationSound(sound: LiveFlowNotificationSound): void
   dispose(): void
 }
 
 export function createLiveFlowAudio(
   now: () => number = () => Date.now(),
   initialVolume = LIVE_FLOW_AUDIO_DEFAULT_VOLUME,
+  initialNotification: LiveFlowNotificationSound = LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND,
 ): LiveFlowAudio | null {
   const AudioContextClass = resolveAudioContextConstructor()
   if (!AudioContextClass) return null
@@ -159,6 +193,9 @@ export function createLiveFlowAudio(
   let context: AudioContext | null = null
   let lastPlayedAt = Number.NEGATIVE_INFINITY
   let volume = clampVolume(initialVolume)
+  let notificationSound = initialNotification
+  let audioElement: HTMLAudioElement | null = null
+  let audioElementUrl = ''
 
   const ensureContext = (): AudioContext | null => {
     if (context) return context
@@ -204,9 +241,6 @@ export function createLiveFlowAudio(
     if (ctx.state === 'suspended') {
       void ctx.resume().catch(() => {})
     }
-    const timestamp = now()
-    if (timestamp - lastPlayedAt < LIVE_FLOW_AUDIO_MIN_INTERVAL_MS) return
-    lastPlayedAt = timestamp
     try {
       playTone(ctx, kind, ctx.currentTime)
     } catch {
@@ -214,26 +248,71 @@ export function createLiveFlowAudio(
     }
   }
 
-  const playSample = () => {
-    const ctx = ensureContext()
-    if (!ctx) return
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {})
-    }
+  const playFile = (url: string) => {
     try {
-      const start = ctx.currentTime
-      playTone(ctx, 'success', start)
-      playTone(ctx, 'failure', start + 0.35)
+      if (!audioElement || audioElementUrl !== url) {
+        audioElement?.pause()
+        audioElement = new Audio(url)
+        audioElement.preload = 'auto'
+        audioElementUrl = url
+      }
+      audioElement.volume = volume
+      audioElement.currentTime = 0
+      void audioElement.play().catch(() => playKind('success'))
     } catch {
-      // ignore
+      playKind('success')
     }
+  }
+
+  const play = () => {
+    const timestamp = now()
+    if (timestamp - lastPlayedAt < LIVE_FLOW_AUDIO_MIN_INTERVAL_MS) return
+    lastPlayedAt = timestamp
+    if (notificationSound === 'synth') {
+      playKind('success')
+      return
+    }
+    const url = liveFlowNotificationSoundUrl(notificationSound)
+    if (url) playFile(url)
+    else playKind('success')
+  }
+
+  const playFailure = () => {
+    const timestamp = now()
+    if (timestamp - lastPlayedAt < LIVE_FLOW_AUDIO_MIN_INTERVAL_MS) return
+    lastPlayedAt = timestamp
+    playKind('failure')
+  }
+
+  const playSample = () => {
+    if (notificationSound === 'synth') {
+      playKind('success')
+    } else {
+      const url = liveFlowNotificationSoundUrl(notificationSound)
+      if (url) playFile(url)
+      else playKind('success')
+    }
+    setTimeout(() => playKind('failure'), 350)
   }
 
   const setVolume = (next: number) => {
     volume = clampVolume(next)
   }
 
+  const setNotificationSound = (next: LiveFlowNotificationSound) => {
+    notificationSound = next
+  }
+
   const dispose = () => {
+    if (audioElement) {
+      try {
+        audioElement.pause()
+      } catch {
+        // ignore
+      }
+      audioElement = null
+      audioElementUrl = ''
+    }
     if (!context) return
     try {
       void context.close()
@@ -244,11 +323,12 @@ export function createLiveFlowAudio(
   }
 
   return {
-    play: () => playKind('success'),
-    playFailure: () => playKind('failure'),
+    play,
+    playFailure,
     playSample,
     resume,
     setVolume,
+    setNotificationSound,
     dispose,
   }
 }

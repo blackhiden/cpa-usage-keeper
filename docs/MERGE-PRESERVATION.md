@@ -255,9 +255,10 @@ arrives.
   total, and previous-period trend; fullscreen diagram viewport on both routes.
   Every model block annotates its request count plus the **current** (in-flight)
   and **last** API key **name**; the raw key is never sent or rendered. A
-  persisted, rate-limited request sound (on by default) plays for `started`
-  events and a lower tone for failed completions; its settings popover provides
-  volume, visibility mode, per-model mute, and a sample preview.
+  persisted, rate-limited request sound (on by default) plays the bundled
+  `notifications/audio/hidup-jokowi.webm` for `started` events and a lower tone
+  for failed completions; its settings popover provides volume, notification
+  sound, visibility mode, per-model mute, and a sample preview.
 - **Alias naming (must survive):** blocks group by
   `COALESCE(NULLIF(TRIM(model_alias), ''), model)`; `source_models` is reported;
   `buildLiveFlowAliasMap` folds live events onto the alias block.
@@ -271,8 +272,8 @@ arrives.
 - **Invariants:** metadata only — no prompts, bodies, headers, or credentials;
   the API key annotation carries only the configured key name (or operator
   alias), never the raw or masked key; the request sound is on by default,
-  synthesized locally, rate-limited, respects the visibility/mute settings, and
-  never blocks the stream; history is on-demand over `usage_events`
+  bundled locally (with a synth fallback), rate-limited, respects the
+  visibility/mute settings, and never blocks the stream; history is on-demand over `usage_events`
   (generation only, reader pool, bounded `LIMIT`); no new table, no background
   runner; `usage_events_archive` is never queried; history shares the relay's
   admin + viewer authorization. Fullscreen uses the browser Fullscreen API, only

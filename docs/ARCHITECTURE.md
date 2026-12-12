@@ -340,16 +340,19 @@ Key invariants:
   the browser exits fullscreen (including Escape). The viewport uses the active
   theme, fills the viewport, and releases the root's reserved scrollbar gutter only
   while a fullscreen element is active.
-- **Live Flow request sound.** `web/src/features/usage/liveFlowAudio.ts` synthesizes
-  a short two-tone Web Audio ping (no binary asset) for each `started` event and a
-  lower, shorter tone for `completed` events with `status >= 400`. The header
-  speaker toggle is on by default, persists in `localStorage`, and is rate-limited
-  to one sound per 250 ms. Its settings popover (`LiveFlowAudioSettings.tsx`)
-  provides volume (default 100%), a visibility mode (always / hidden / visible), a
-  per-model mute list, and a sample preview. The toggle click unlocks the `AudioContext`; a
-  reload with the preference on retries on the first pointer/key gesture. History
-  loads and successful `completed` events never play a sound, and audio failures
-  are swallowed so the stream is never affected.
+- **Live Flow request sound.** `web/src/features/usage/liveFlowAudio.ts` plays the
+  selected notification sound for each `started` event and a lower, shorter
+  synthesized tone for `completed` events with `status >= 400`. The bundled sounds
+  live in `web/src/features/usage/notifications/audio/` (`hidup-jokowi.webm` is the
+  default; `jokowi-saya-akan-lawan.webm` is the alternative) and the synthesized
+  ping remains an option. The header speaker toggle is on by default, persists in
+  `localStorage`, and is rate-limited to one sound per 250 ms. Its settings popover
+  (`LiveFlowAudioSettings.tsx`) provides volume (default 100%), a
+  notification-sound selector, a visibility mode (always / hidden / visible), a
+  per-model mute list, and a sample preview. The toggle click unlocks the
+  `AudioContext`; a reload with the preference on retries on the first pointer/key
+  gesture. History loads and successful `completed` events never play a sound, and
+  audio failures are swallowed so the stream is never affected.
 - **Model-test failure Telegram notifications** are a self-contained feature
   domain. The backend is `internal/telegram/` (request/message contract, bounded
   and redacted reason rendering, a Bot API client with a fixed 10-second timeout

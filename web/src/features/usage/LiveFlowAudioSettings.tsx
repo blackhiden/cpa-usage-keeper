@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LiveFlowAudioVisibility } from './liveFlowAudio'
+import { LIVE_FLOW_NOTIFICATION_SOUNDS, type LiveFlowNotificationSound } from './notifications/audio'
 import styles from './LiveFlowAudioSettings.module.scss'
 
 interface LiveFlowAudioSettingsProps {
   volume: number
   visibility: LiveFlowAudioVisibility
+  notification: LiveFlowNotificationSound
   mutedModels: string[]
   onVolumeChange: (volume: number) => void
   onVisibilityChange: (visibility: LiveFlowAudioVisibility) => void
+  onNotificationChange: (sound: LiveFlowNotificationSound) => void
   onAddMutedModel: (model: string) => void
   onRemoveMutedModel: (model: string) => void
   onPlaySample: () => void
@@ -20,9 +23,11 @@ const visibilityOptions: LiveFlowAudioVisibility[] = ['always', 'hidden', 'visib
 export function LiveFlowAudioSettings({
   volume,
   visibility,
+  notification,
   mutedModels,
   onVolumeChange,
   onVisibilityChange,
+  onNotificationChange,
   onAddMutedModel,
   onRemoveMutedModel,
   onPlaySample,
@@ -61,6 +66,22 @@ export function LiveFlowAudioSettings({
           onChange={(event) => onVolumeChange(Number(event.target.value) / 100)}
         />
         <span className={styles.value}>{Math.round(volume * 100)}%</span>
+      </div>
+
+      <div className={styles.row}>
+        <label className={styles.label} htmlFor="live-flow-audio-notification">{t('usage_stats.live_flow_audio_notification')}</label>
+        <select
+          id="live-flow-audio-notification"
+          className={styles.select}
+          value={notification}
+          onChange={(event) => onNotificationChange(event.target.value as LiveFlowNotificationSound)}
+        >
+          {LIVE_FLOW_NOTIFICATION_SOUNDS.map((option) => (
+            <option key={option.id} value={option.id}>
+              {t(`usage_stats.live_flow_audio_notification_${option.id.replace(/-/g, '_')}`)}
+            </option>
+          ))}
+        </select>
       </div>
 
       <fieldset className={styles.fieldset}>

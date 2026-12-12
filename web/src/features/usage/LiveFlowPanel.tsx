@@ -15,16 +15,19 @@ import {
   createLiveFlowAudio,
   readStoredLiveFlowAudioEnabled,
   readStoredLiveFlowAudioMutedModels,
+  readStoredLiveFlowAudioNotification,
   readStoredLiveFlowAudioVisibility,
   readStoredLiveFlowAudioVolume,
   shouldPlayLiveFlowAudio,
   storeLiveFlowAudioEnabled,
   storeLiveFlowAudioMutedModels,
+  storeLiveFlowAudioNotification,
   storeLiveFlowAudioVisibility,
   storeLiveFlowAudioVolume,
   type LiveFlowAudio,
   type LiveFlowAudioVisibility,
 } from './liveFlowAudio'
+import type { LiveFlowNotificationSound } from './notifications/audio'
 import { LiveFlowAudioSettings } from './LiveFlowAudioSettings'
 import styles from './LiveFlowPanel.module.scss'
 
@@ -80,12 +83,16 @@ export function LiveFlowPanel() {
   const [audioMutedModels, setAudioMutedModels] = useState<string[]>(() => readStoredLiveFlowAudioMutedModels(
     typeof window === 'undefined' ? undefined : window.localStorage,
   ))
+  const [audioNotification, setAudioNotification] = useState<LiveFlowNotificationSound>(() => readStoredLiveFlowAudioNotification(
+    typeof window === 'undefined' ? undefined : window.localStorage,
+  ))
   const [audioSettingsOpen, setAudioSettingsOpen] = useState(false)
   const audioControlsRef = useRef<HTMLDivElement>(null)
   const audioEnabledRef = useRef(audioEnabled)
   const audioVolumeRef = useRef(audioVolume)
   const audioVisibilityRef = useRef(audioVisibility)
   const audioMutedModelsRef = useRef(audioMutedModels)
+  const audioNotificationRef = useRef(audioNotification)
   const audioRef = useRef<LiveFlowAudio | null>(null)
 
   useEffect(() => {
@@ -105,6 +112,11 @@ export function LiveFlowPanel() {
     audioMutedModelsRef.current = audioMutedModels
   }, [audioMutedModels])
 
+  useEffect(() => {
+    audioNotificationRef.current = audioNotification
+    audioRef.current?.setNotificationSound(audioNotification)
+  }, [audioNotification])
+
   useEffect(() => () => {
     audioRef.current?.dispose()
     audioRef.current = null
@@ -115,7 +127,7 @@ export function LiveFlowPanel() {
   useEffect(() => {
     if (!audioEnabled) return
     const unlock = () => {
-      if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, audioVolumeRef.current)
+      if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, audioVolumeRef.current, audioNotificationRef.current)
       void audioRef.current?.resume()
     }
     window.addEventListener('pointerdown', unlock, { once: true })
@@ -144,7 +156,7 @@ export function LiveFlowPanel() {
     setAudioEnabled(next)
     storeLiveFlowAudioEnabled(typeof window === 'undefined' ? undefined : window.localStorage, next)
     if (next) {
-      if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, audioVolumeRef.current)
+      if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, audioVolumeRef.current, audioNotificationRef.current)
       void audioRef.current?.resume()
     }
   }
@@ -153,7 +165,7 @@ export function LiveFlowPanel() {
     audioVolumeRef.current = next
     setAudioVolume(next)
     storeLiveFlowAudioVolume(typeof window === 'undefined' ? undefined : window.localStorage, next)
-    if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, next)
+    if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, next, audioNotificationRef.current)
     audioRef.current?.setVolume(next)
   }
 
@@ -161,6 +173,14 @@ export function LiveFlowPanel() {
     audioVisibilityRef.current = next
     setAudioVisibility(next)
     storeLiveFlowAudioVisibility(typeof window === 'undefined' ? undefined : window.localStorage, next)
+  }
+
+  const handleAudioNotificationChange = (next: LiveFlowNotificationSound) => {
+    audioNotificationRef.current = next
+    setAudioNotification(next)
+    storeLiveFlowAudioNotification(typeof window === 'undefined' ? undefined : window.localStorage, next)
+    if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, audioVolumeRef.current, next)
+    audioRef.current?.setNotificationSound(next)
   }
 
   const handleAddMutedModel = (model: string) => {
@@ -181,7 +201,7 @@ export function LiveFlowPanel() {
   }
 
   const handlePlaySample = () => {
-    if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, audioVolumeRef.current)
+    if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, audioVolumeRef.current, audioNotificationRef.current)
     audioRef.current?.playSample()
   }
 
@@ -321,7 +341,7 @@ export function LiveFlowPanel() {
             audioMutedModelsRef.current,
             event.model,
           )) {
-            if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, audioVolumeRef.current)
+            if (!audioRef.current) audioRef.current = createLiveFlowAudio(undefined, audioVolumeRef.current, audioNotificationRef.current)
             if (event.event === 'started') {
               audioRef.current?.play()
             } else {
@@ -437,9 +457,11 @@ export function LiveFlowPanel() {
               <LiveFlowAudioSettings
                 volume={audioVolume}
                 visibility={audioVisibility}
+                notification={audioNotification}
                 mutedModels={audioMutedModels}
                 onVolumeChange={handleAudioVolumeChange}
                 onVisibilityChange={handleAudioVisibilityChange}
+                onNotificationChange={handleAudioNotificationChange}
                 onAddMutedModel={handleAddMutedModel}
                 onRemoveMutedModel={handleRemoveMutedModel}
                 onPlaySample={handlePlaySample}
