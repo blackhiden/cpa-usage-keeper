@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Live Flow request sound.** A speaker toggle in the Live Flow header plays a
+  notification sound for each incoming (`started`) request and a lower, shorter
+  synthesized tone for `completed` events with `status >= 400`. The default
+  notification is the bundled `notifications/audio/hidup-jokowi.webm`; the settings
+  popover can switch to `jokowi-saya-akan-lawan.webm` or the synthesized ping. It
+  is on by default, persists in `localStorage`, and is rate-limited to one sound
+  per 250 ms. The adjacent settings popover adds a volume slider (default 100%), a
+  notification-sound selector, a visibility mode (always / hidden / visible), a
+  per-model mute list, and a **Play sample** button. The toggle click unlocks the
+  `AudioContext`; a reload with the preference on retries on the first pointer/key
+  gesture. History loads and successful `completed` events never play a sound.
+  Shared by `/live-flow` and `/key-live-flow`.
+
 - **Live Flow model annotations and facing edge anchors.** Every model block on
   `/live-flow` and `/key-live-flow` now annotates its request count plus the
   **current** (in-flight) and **last** API key **name**. The root CPA resolves the
@@ -12,7 +25,9 @@ All notable changes to this project are documented here.
   `cpa_api_keys` (`key_name`, then `key_alias`) and never falls back to a masked
   key, so no part of the credential is exposed. Model names are shown in full:
   the shared block width grows to fit the longest name (`liveFlowNodeWidth`) and
-  the ring radius grows with it, so blocks still never overlap. Edges now anchor
+  the ring radius grows with it, so blocks still never overlap. The router is
+  centered on the ring origin and the radius also enforces a center clearance, so
+  a model block never overlaps the CLIProxyAPI block. Edges now anchor
   on the side that faces the other block (`liveFlowAnchorSides`): a model block
   above CLIProxyAPI connects router-top to block-bottom, a block below connects
   router-bottom to block-top, and the same rule applies left and right. Both

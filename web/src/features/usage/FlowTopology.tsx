@@ -52,6 +52,12 @@ export const liveFlowFitViewOptions = { padding: 0.42, minZoom: 0.35, maxZoom: 0
 // full name is visible. The ring radius uses the widest block so neighbouring
 // blocks keep a visible gap instead of overlapping.
 const providerNodeMinWidth = 190;
+const providerNodeHeight = 84;
+// The center CLIProxyAPI block is roughly 210x52 once the icon, label, and
+// badge are laid out. The router is centered on the ring origin so the
+// clearance calculation below is symmetric.
+const routerNodeWidth = 210;
+const routerNodeHeight = 52;
 const providerRingBaseRadius = 250;
 const providerRingMinGap = 28;
 // Horizontal chrome around the model name: padding, border, count, in-flight
@@ -82,12 +88,36 @@ export function liveFlowNodeWidth(providers: readonly Pick<Provider, 'name'>[]):
   return Math.max(providerNodeMinWidth, Math.ceil(widest + providerNodeChromeWidth));
 }
 
+// liveFlowCenterClearance returns the smallest ring radius that keeps every
+// model block clear of the center CLIProxyAPI block. Two axis-aligned boxes do
+// not overlap when either their horizontal or their vertical gap is at least
+// the requested gap, so each ring angle contributes the smaller of the two
+// required radii and the ring uses the largest of those.
+function liveFlowCenterClearance(nodeCount: number, nodeWidth: number): number {
+  const halfWidth = (routerNodeWidth + nodeWidth) / 2 + providerRingMinGap;
+  const halfHeight = (routerNodeHeight + providerNodeHeight) / 2 + providerRingMinGap;
+  let required = 0;
+  for (let index = 0; index < nodeCount; index++) {
+    const angle = (index / nodeCount) * 2 * Math.PI - Math.PI / 2;
+    const cos = Math.abs(Math.cos(angle));
+    const sin = Math.abs(Math.sin(angle));
+    const horizontal = cos > 0 ? halfWidth / cos : Number.POSITIVE_INFINITY;
+    const vertical = sin > 0 ? halfHeight / sin : Number.POSITIVE_INFINITY;
+    required = Math.max(required, Math.min(horizontal, vertical));
+  }
+  return required;
+}
+
 export function liveFlowRingRadius(nodeCount: number, nodeWidth = providerNodeMinWidth): number {
   if (nodeCount <= 1) return 0;
   // Chord length between neighbours must cover one block plus a gap.
   const chord = nodeWidth + providerRingMinGap;
   const required = chord / (2 * Math.sin(Math.PI / nodeCount));
-  return Math.max(providerRingBaseRadius, Math.ceil(required));
+  return Math.max(
+    providerRingBaseRadius,
+    Math.ceil(required),
+    Math.ceil(liveFlowCenterClearance(nodeCount, nodeWidth)),
+  );
 }
 
 // In-flight blocks are raised above idle ones so a busy block is never hidden
@@ -123,7 +153,9 @@ export function FlowTopology({ providers, trails = {} }: FlowTopologyProps) {
     const routerNode: Node = {
       id: 'router',
       type: 'router',
-      position: { x: 0, y: 0 },
+      // Center the router on the ring origin so the model blocks keep the same
+      // clearance in every direction.
+      position: { x: -routerNodeWidth / 2, y: -routerNodeHeight / 2 },
       data: {
         label: 'CLIProxyAPI',
         count: providers.length,

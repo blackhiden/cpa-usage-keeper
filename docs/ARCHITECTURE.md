@@ -324,7 +324,9 @@ Key invariants:
   neighbouring blocks keep a visible gap instead of overlapping. `liveFlowNodeWidth`
   measures the longest model name and grows the shared block width so the full
   name is visible; `liveFlowRingRadius` uses that width for the chord, so wider
-  blocks still keep a visible gap. A block with
+  blocks still keep a visible gap. The router is centered on the ring origin and
+  `liveFlowRingRadius` also enforces a center clearance, so a model block never
+  reaches into the CLIProxyAPI block. A block with
   in-flight requests or a pending trail is raised above idle blocks
   (`liveFlowNodeZIndex`, 10 vs 1, plus the `live-flow-node-active` class) so a
   busy block and its label are never covered by an overlapping neighbour.
@@ -338,6 +340,19 @@ Key invariants:
   the browser exits fullscreen (including Escape). The viewport uses the active
   theme, fills the viewport, and releases the root's reserved scrollbar gutter only
   while a fullscreen element is active.
+- **Live Flow request sound.** `web/src/features/usage/liveFlowAudio.ts` plays the
+  selected notification sound for each `started` event and a lower, shorter
+  synthesized tone for `completed` events with `status >= 400`. The bundled sounds
+  live in `web/src/features/usage/notifications/audio/` (`hidup-jokowi.webm` is the
+  default; `jokowi-saya-akan-lawan.webm` is the alternative) and the synthesized
+  ping remains an option. The header speaker toggle is on by default, persists in
+  `localStorage`, and is rate-limited to one sound per 250 ms. Its settings popover
+  (`LiveFlowAudioSettings.tsx`) provides volume (default 100%), a
+  notification-sound selector, a visibility mode (always / hidden / visible), a
+  per-model mute list, and a sample preview. The toggle click unlocks the
+  `AudioContext`; a reload with the preference on retries on the first pointer/key
+  gesture. History loads and successful `completed` events never play a sound, and
+  audio failures are swallowed so the stream is never affected.
 - **Model-test failure Telegram notifications** are a self-contained feature
   domain. The backend is `internal/telegram/` (request/message contract, bounded
   and redacted reason rendering, a Bot API client with a fixed 10-second timeout

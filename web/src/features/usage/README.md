@@ -98,7 +98,9 @@ view.
   (`liveFlowRingRadius`), so neighbouring blocks keep a visible gap. The shared
   block width grows to fit the longest model name (`liveFlowNodeWidth`), so the
   full name is shown instead of an ellipsis, and the ring radius uses that width
-  so wider blocks still keep a visible gap. A block
+  so wider blocks still keep a visible gap. The router is centered on the ring
+  origin and the radius also enforces a center clearance, so a model block never
+  overlaps the CLIProxyAPI block. A block
   with in-flight requests or a pending trail is raised above idle blocks
   (`liveFlowNodeZIndex` returns 10 vs 1, plus the `live-flow-node-active`
   class), so a busy block and its label are never covered by a neighbour.
@@ -111,3 +113,16 @@ view.
   from the block's ring angle: a model block above CLIProxyAPI connects
   router-top to block-bottom, a block below connects router-bottom to block-top,
   and the same rule applies left and right.
+- **Request sound.** A speaker toggle in the header plays a notification sound for
+  each `started` event, and a lower, shorter synthesized tone for `completed`
+  events with `status >= 400`. The default notification is the bundled
+  `notifications/audio/hidup-jokowi.webm`; the settings popover can switch to
+  `jokowi-saya-akan-lawan.webm` or the synthesized ping. It is on by default,
+  persists in `localStorage`, and is rate-limited to one sound per 250 ms so a
+  traffic burst does not become a machine gun. The adjacent settings button opens
+  a popover with a volume slider (default 100%), a notification-sound selector, a
+  visibility mode (always / only when the tab is hidden / only when visible), a
+  per-model mute list (Telegram-style add and remove), and a **Play sample**
+  button. The toggle click unlocks the `AudioContext`; a reload with the
+  preference on retries on the first pointer/key gesture. History loads and
+  successful `completed` events never play a sound.

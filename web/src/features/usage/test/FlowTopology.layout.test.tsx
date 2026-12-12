@@ -66,6 +66,17 @@ describe('live flow topology layout', () => {
     }
   })
 
+  it('keeps model blocks clear of the center CLIProxyAPI block', () => {
+    // The router is centered on the ring origin and is ~210px wide; the block
+    // at 3 o'clock must keep the 28px ring gap from the router's right edge.
+    const routerWidth = 210
+    for (const nodeWidth of [190, 320, 480]) {
+      const radius = liveFlowRingRadius(4, nodeWidth)
+      const horizontalGap = radius - nodeWidth / 2 - routerWidth / 2
+      expect(horizontalGap, `nodeWidth=${nodeWidth} radius=${radius}`).toBeGreaterThanOrEqual(28)
+    }
+  })
+
   it('never shrinks below the base radius for small counts', () => {
     expect(liveFlowRingRadius(2)).toBeGreaterThanOrEqual(250)
     expect(liveFlowRingRadius(6)).toBeGreaterThanOrEqual(250)
