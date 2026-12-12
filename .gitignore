@@ -61,3 +61,4 @@ lerna-debug.log*
 !scripts/parallel-feature-worktrees.sh
 node_modules
 session.md
+.clinerules
