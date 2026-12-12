@@ -95,7 +95,8 @@ keys that are synchronized from CPA itself.
   model name is used, so prefixed real names sharing one alias collapse into a
   single block. Model names are shown in full: the block width grows to fit the
   longest name, and the ring radius grows with it so blocks still never overlap.
-  An active block stays in front, so a
+  The ring also keeps a minimum clearance from the center CLIProxyAPI block, so a
+  model block never overlaps it. An active block stays in front, so a
   block handling traffic and its label are never hidden behind a neighbour. Each
   model block annotates its request count plus the **current** (in-flight) and
   **last** API key **name**; only the configured key name or operator alias is

@@ -98,7 +98,9 @@ view.
   (`liveFlowRingRadius`), so neighbouring blocks keep a visible gap. The shared
   block width grows to fit the longest model name (`liveFlowNodeWidth`), so the
   full name is shown instead of an ellipsis, and the ring radius uses that width
-  so wider blocks still keep a visible gap. A block
+  so wider blocks still keep a visible gap. The router is centered on the ring
+  origin and the radius also enforces a center clearance, so a model block never
+  overlaps the CLIProxyAPI block. A block
   with in-flight requests or a pending trail is raised above idle blocks
   (`liveFlowNodeZIndex` returns 10 vs 1, plus the `live-flow-node-active`
   class), so a busy block and its label are never covered by a neighbour.

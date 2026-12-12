@@ -324,7 +324,9 @@ Key invariants:
   neighbouring blocks keep a visible gap instead of overlapping. `liveFlowNodeWidth`
   measures the longest model name and grows the shared block width so the full
   name is visible; `liveFlowRingRadius` uses that width for the chord, so wider
-  blocks still keep a visible gap. A block with
+  blocks still keep a visible gap. The router is centered on the ring origin and
+  `liveFlowRingRadius` also enforces a center clearance, so a model block never
+  reaches into the CLIProxyAPI block. A block with
   in-flight requests or a pending trail is raised above idle blocks
   (`liveFlowNodeZIndex`, 10 vs 1, plus the `live-flow-node-active` class) so a
   busy block and its label are never covered by an overlapping neighbour.
