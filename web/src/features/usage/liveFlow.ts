@@ -7,6 +7,8 @@ export interface LiveFlowEvent {
   method: string
   path: string
   model?: string
+  /** Display name of the client API key; the raw key is never sent. */
+  api_key_name?: string
   status: number
   latency_ms: number
 }
@@ -20,6 +22,10 @@ export interface LiveFlowModel {
   latestStatus: number
   latestLatencyMs: number
   lastSeenAt: number
+  /** API key name of an in-flight request for this model. */
+  currentApiKeyName?: string
+  /** API key name of the newest completed request for this model. */
+  lastApiKeyName?: string
 }
 
 export type LiveFlowTrailState = 'pending' | 'success' | 'failure'
@@ -81,6 +87,7 @@ export function parseLiveFlowEvent(payload: unknown): LiveFlowEvent | null {
     method: value.method,
     path: value.path,
     model: typeof value.model === 'string' ? value.model : undefined,
+    api_key_name: typeof value.api_key_name === 'string' ? value.api_key_name : undefined,
     status: value.status,
     latency_ms: value.latency_ms,
   }
@@ -118,6 +125,14 @@ export function toLiveFlowTrail(event: LiveFlowEvent): LiveFlowTrail {
 
 export function deriveLiveFlowModels(events: readonly LiveFlowEvent[], activeRequests: LiveFlowActiveRequests = {}): LiveFlowModel[] {
   const models = new Map<string, LiveFlowModel>()
+  // Started events carry the API key name of the in-flight request; keep it
+  // keyed by request id so the active-request pass can attach it to the model.
+  const requestKeyNames = new Map<string, string>()
+  for (const event of events) {
+    if (event.event === 'started' && event.api_key_name) {
+      requestKeyNames.set(event.id, event.api_key_name)
+    }
+  }
   for (const event of events) {
     if (event.event !== 'completed') continue
     const id = liveFlowModelID(event)
@@ -131,9 +146,11 @@ export function deriveLiveFlowModels(events: readonly LiveFlowEvent[], activeReq
       latestStatus: event.status,
       latestLatencyMs: event.latency_ms,
       lastSeenAt: event.ts,
+      lastApiKeyName: event.api_key_name ?? current?.lastApiKeyName,
+      currentApiKeyName: current?.currentApiKeyName,
     })
   }
-  for (const modelID of Object.values(activeRequests)) {
+  for (const [requestID, modelID] of Object.entries(activeRequests)) {
     const current = models.get(modelID)
     models.set(modelID, {
       id: modelID,
@@ -144,6 +161,8 @@ export function deriveLiveFlowModels(events: readonly LiveFlowEvent[], activeReq
       latestStatus: current?.latestStatus ?? 0,
       latestLatencyMs: current?.latestLatencyMs ?? 0,
       lastSeenAt: current?.lastSeenAt ?? 0,
+      lastApiKeyName: current?.lastApiKeyName,
+      currentApiKeyName: requestKeyNames.get(requestID) ?? current?.currentApiKeyName,
     })
   }
   return [...models.values()].sort((left, right) => right.lastSeenAt - left.lastSeenAt || right.activeRequests - left.activeRequests)

@@ -33,6 +33,10 @@ export interface Provider {
   latestStatus?: number;
   latestLatencyMs?: number;
   activeRequests?: number;
+  /** API key name of an in-flight request for this model. */
+  currentApiKeyName?: string;
+  /** API key name of the newest completed request for this model. */
+  lastApiKeyName?: string;
 }
 
 interface FlowTopologyProps {
@@ -66,6 +70,24 @@ const providerNodeActiveZIndex = 10;
 
 export function liveFlowNodeZIndex(isActive: boolean): number {
   return isActive ? providerNodeActiveZIndex : providerNodeBaseZIndex;
+}
+
+export type LiveFlowAnchorSide = 'top' | 'bottom' | 'left' | 'right';
+
+// Anchor each edge on the side that faces the other block. The router sits at
+// the ring center, so the provider's ring angle decides which sides connect:
+// a provider above the router connects router-top to provider-bottom, and so on.
+export function liveFlowAnchorSides(angle: number): { sourceHandle: LiveFlowAnchorSide; targetHandle: LiveFlowAnchorSide } {
+  const sin = Math.sin(angle);
+  const cos = Math.cos(angle);
+  if (Math.abs(sin) >= Math.abs(cos)) {
+    return sin < 0
+      ? { sourceHandle: 'top', targetHandle: 'bottom' }
+      : { sourceHandle: 'bottom', targetHandle: 'top' };
+  }
+  return cos < 0
+    ? { sourceHandle: 'left', targetHandle: 'right' }
+    : { sourceHandle: 'right', targetHandle: 'left' };
 }
 
 export function FlowTopology({ providers, trails = {} }: FlowTopologyProps) {
@@ -116,6 +138,8 @@ export function FlowTopology({ providers, trails = {} }: FlowTopologyProps) {
           latestStatus: provider.latestStatus,
           latestLatencyMs: provider.latestLatencyMs,
           activeRequests: provider.activeRequests,
+          currentApiKeyName: provider.currentApiKeyName,
+          lastApiKeyName: provider.lastApiKeyName,
         },
       };
     });
@@ -124,12 +148,16 @@ export function FlowTopology({ providers, trails = {} }: FlowTopologyProps) {
   }, [providers, trails, activeRequests]);
 
   const edges: Edge[] = useMemo(() => {
-    return providers.map((provider) => {
+    return providers.map((provider, index) => {
       const providerTrails = Object.values(trails).filter((trail) => trail.modelID === provider.id)
+      const angle = (index / providers.length) * 2 * Math.PI - Math.PI / 2
+      const { sourceHandle, targetHandle } = liveFlowAnchorSides(angle)
       return {
         id: `e-provider-${provider.id}`,
         source: 'router',
         target: `provider-${provider.id}`,
+        sourceHandle,
+        targetHandle,
         type: 'topology',
         data: {
           isActive: (provider.activeRequests ?? 0) > 0,

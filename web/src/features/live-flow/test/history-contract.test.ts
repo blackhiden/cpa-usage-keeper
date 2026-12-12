@@ -17,6 +17,7 @@ const historicalModel: LiveFlowHistoricalModel = {
   last_seen_at: '2026-11-16T09:00:00Z',
   last_latency_ms: 88,
   last_status: 200,
+  last_api_key_name: 'Team Alpha',
 }
 
 describe('live flow history contract', () => {
@@ -26,6 +27,11 @@ describe('live flow history contract', () => {
     expect(merged).toHaveLength(1)
     expect(merged[0].id).toBe('gpt-5')
     expect(merged[0].requestCount).toBe(4)
+  })
+
+  it('keeps the last API key name from the history response', () => {
+    const merged = mergeLiveFlowModels([historicalModel], [])
+    expect(merged[0].lastApiKeyName).toBe('Team Alpha')
   })
 
   it('rebuilds the same node set from a fresh response after a remount', () => {

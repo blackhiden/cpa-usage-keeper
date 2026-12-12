@@ -94,8 +94,13 @@ keys that are synchronized from CPA itself.
   by model alias: when an alias exists it is the block name, otherwise the real
   model name is used, so prefixed real names sharing one alias collapse into a
   single block. Blocks never overlap and an active block stays in front, so a
-  block handling traffic and its label are never hidden behind a neighbour. The
-  view reports the
+  block handling traffic and its label are never hidden behind a neighbour. Each
+  model block annotates its request count plus the **current** (in-flight) and
+  **last** API key **name**; only the configured key name or operator alias is
+  shown, never the raw or masked key. Edges anchor on the side that faces the
+  other block: when a model block sits above CLIProxyAPI, the CLIProxyAPI edge
+  leaves its top and the model edge enters its bottom, and the same rule applies
+  below, left, and right. The view reports the
   period's distinct-model count, total requests, and a per-model trend against
   the immediately preceding period of the same kind. History is aggregated on
   demand from `usage_events` (generation traffic only, hot retention of 90 local
@@ -210,8 +215,10 @@ keys that are synchronized from CPA itself.
 - **UC-16 — Live Flow monitoring.** As a key holder, I open the Live Flow page
   to observe real-time metadata for all requests across all API keys in the
   Keeper instance. A privacy notice explains the global scope: I see metadata
-  (models, providers, latency, status) but no prompts, bodies, headers, or
-  credentials. This provides operational visibility into current CPA activity.
+  (models, providers, latency, status, and the current/last API key **name** per
+  model) but no prompts, bodies, headers, or credentials. The viewer page uses
+  the same canvas, annotations, and edge anchoring as the administrator page.
+  This provides operational visibility into current CPA activity.
 - **UC-17 — Notify the administrator of a failed model test.** As a key holder
   (and, likewise, an administrator), when a model probe fails the administrator
   is notified automatically through a Telegram bot reporting me by **API Key

@@ -99,3 +99,12 @@ view.
   with in-flight requests or a pending trail is raised above idle blocks
   (`liveFlowNodeZIndex` returns 10 vs 1, plus the `live-flow-node-active`
   class), so a busy block and its label are never covered by a neighbour.
+- **Every model block annotates its request count and API key names.** The
+  annotation shows the **current** (in-flight) key name and the **last** key
+  name. The root CPA publishes only the configured key name (`api_key_name`);
+  the history endpoint resolves the newest request's name from `cpa_api_keys`.
+  The raw or masked key is never rendered.
+- **Edges anchor on the facing side.** `liveFlowAnchorSides` derives the handles
+  from the block's ring angle: a model block above CLIProxyAPI connects
+  router-top to block-bottom, a block below connects router-bottom to block-top,
+  and the same rule applies left and right.

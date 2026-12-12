@@ -9,6 +9,8 @@ export interface LiveFlowLiveModel {
   latestStatus: number
   latestLatencyMs: number
   lastSeenAt: number
+  currentApiKeyName?: string
+  lastApiKeyName?: string
 }
 
 export type LiveFlowMergedSource = 'live' | 'historical'
@@ -75,6 +77,8 @@ export function mergeLiveFlowModels(
       lastSeenAt: Math.max(current?.lastSeenAt ?? 0, toTimestamp(row.last_seen_at)),
       totalTokens: (current?.totalTokens ?? 0) + row.total_tokens,
       source: 'historical',
+      currentApiKeyName: current?.currentApiKeyName,
+      lastApiKeyName: current?.lastApiKeyName ?? row.last_api_key_name,
     })
   }
 
@@ -95,6 +99,8 @@ export function mergeLiveFlowModels(
         lastSeenAt: live.lastSeenAt,
         totalTokens: 0,
         source: 'live',
+        currentApiKeyName: live.currentApiKeyName,
+        lastApiKeyName: live.lastApiKeyName,
       })
       continue
     }
@@ -108,6 +114,8 @@ export function mergeLiveFlowModels(
       latestLatencyMs: live.latestLatencyMs || current.latestLatencyMs,
       lastSeenAt: Math.max(current.lastSeenAt, live.lastSeenAt),
       source: live.activeRequests > 0 ? 'live' : current.source,
+      currentApiKeyName: live.currentApiKeyName ?? current.currentApiKeyName,
+      lastApiKeyName: live.lastApiKeyName ?? current.lastApiKeyName,
     })
   }
 

@@ -60,6 +60,66 @@ func TestServiceModelsReturnsResponseShape(t *testing.T) {
 	}
 }
 
+func TestServiceModelsAttachesLastAPIKeyName(t *testing.T) {
+	db := openServiceTestDB(t)
+	now := time.Now()
+	generate := true
+	if err := db.Create(&entities.CPAAPIKey{APIKey: "sk-live-123456789", KeyName: "Team Alpha"}).Error; err != nil {
+		t.Fatalf("create api key: %v", err)
+	}
+	if err := db.Create(&entities.UsageEvent{
+		EventKey:    "s1",
+		Model:       "gpt-5",
+		APIGroupKey: "sk-live-123456789",
+		Timestamp:   now,
+		Generate:    &generate,
+	}).Error; err != nil {
+		t.Fatalf("create usage event: %v", err)
+	}
+
+	service := liveflow.NewService(db)
+	response, err := service.Models(context.Background(), liveflow.PeriodToday)
+	if err != nil {
+		t.Fatalf("Models: %v", err)
+	}
+	if len(response.Models) != 1 {
+		t.Fatalf("models = %+v", response.Models)
+	}
+	if response.Models[0].LastAPIKeyName != "Team Alpha" {
+		t.Fatalf("last_api_key_name = %q, want Team Alpha", response.Models[0].LastAPIKeyName)
+	}
+}
+
+func TestServiceModelsDoesNotExposeUnnamedAPIKey(t *testing.T) {
+	db := openServiceTestDB(t)
+	now := time.Now()
+	generate := true
+	if err := db.Create(&entities.CPAAPIKey{APIKey: "sk-unnamed-123456789"}).Error; err != nil {
+		t.Fatalf("create api key: %v", err)
+	}
+	if err := db.Create(&entities.UsageEvent{
+		EventKey:    "s1",
+		Model:       "gpt-5",
+		APIGroupKey: "sk-unnamed-123456789",
+		Timestamp:   now,
+		Generate:    &generate,
+	}).Error; err != nil {
+		t.Fatalf("create usage event: %v", err)
+	}
+
+	service := liveflow.NewService(db)
+	response, err := service.Models(context.Background(), liveflow.PeriodToday)
+	if err != nil {
+		t.Fatalf("Models: %v", err)
+	}
+	if len(response.Models) != 1 {
+		t.Fatalf("models = %+v", response.Models)
+	}
+	if response.Models[0].LastAPIKeyName != "" {
+		t.Fatalf("last_api_key_name = %q, want empty for an unnamed key", response.Models[0].LastAPIKeyName)
+	}
+}
+
 func TestServiceModelsEmptyPeriodReturnsEmptyList(t *testing.T) {
 	db := openServiceTestDB(t)
 	service := liveflow.NewService(db)

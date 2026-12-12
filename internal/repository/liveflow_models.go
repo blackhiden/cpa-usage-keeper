@@ -3,7 +3,9 @@ package repository
 import (
 	"context"
 	"fmt"
+	"strings"
 
+	"cpa-usage-keeper/internal/entities"
 	"cpa-usage-keeper/internal/repository/dto"
 	"cpa-usage-keeper/internal/timeutil"
 
@@ -80,7 +82,7 @@ func ListLiveFlowModels(ctx context.Context, db *gorm.DB, window dto.LiveFlowMod
 	if err := fillLiveFlowModelSources(ctx, rows, db, start, end, displayName); err != nil {
 		return nil, err
 	}
-	if err := fillLiveFlowModelLatest(ctx, rows, db, start, end); err != nil {
+	if err := fillLiveFlowModelLatest(ctx, rows, db, start, end, displayName); err != nil {
 		return nil, err
 	}
 	return rows, nil
@@ -120,10 +122,20 @@ func fillLiveFlowModelSources(ctx context.Context, rows []dto.LiveFlowModel, db 
 	return nil
 }
 
-// fillLiveFlowModelLatest attaches the newest event's latency and status to
-// each aggregated model. SQLite cannot express argmax portably, so the latest
-// event per returned model is fetched in one bounded query and resolved in Go.
-func fillLiveFlowModelLatest(ctx context.Context, rows []dto.LiveFlowModel, db *gorm.DB, start, end string) error {
+// liveFlowLatestRow is the newest event per model, used to attach latency,
+// status, and the API key display name.
+type liveFlowLatestRow struct {
+	Model       string
+	LatencyMS   int64
+	StatusCode  *int
+	APIGroupKey string
+}
+
+// fillLiveFlowModelLatest attaches the newest event's latency, status, and API
+// key display name to each aggregated model. SQLite cannot express argmax
+// portably, so the latest event per returned model is fetched in one bounded
+// query and resolved in Go. Only the key name is exposed, never the raw key.
+func fillLiveFlowModelLatest(ctx context.Context, rows []dto.LiveFlowModel, db *gorm.DB, start, end, displayName string) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -132,22 +144,22 @@ func fillLiveFlowModelLatest(ctx context.Context, rows []dto.LiveFlowModel, db *
 		models = append(models, row.Model)
 	}
 
-	type latestRow struct {
-		Model      string
-		LatencyMS  int64
-		StatusCode *int
-	}
-	var latest []latestRow
+	var latest []liveFlowLatestRow
 	query := db.WithContext(ctx).Clauses(dbresolver.Read).
 		Table("usage_events AS event").
-		Select("event.model AS model, event.latency_ms AS latency_ms, event.status_code AS status_code").
-		Where("event.model IN ?", models).
+		Select(displayName+" AS model, event.latency_ms AS latency_ms, event.status_code AS status_code, event.api_group_key AS api_group_key").
+		Where(displayName+" IN ?", models).
 		Where("event.timestamp >= ? AND event.timestamp < ?", start, end).
 		Where("event.generate IS NULL OR event.generate = ?", true).
 		Order("event.timestamp DESC").
 		Order("event.id DESC")
 	if err := query.Scan(&latest).Error; err != nil {
 		return fmt.Errorf("load latest live flow model events: %w", err)
+	}
+
+	keyNames, err := liveFlowAPIKeyNames(ctx, db, latest)
+	if err != nil {
+		return err
 	}
 
 	seen := make(map[string]bool, len(models))
@@ -162,9 +174,52 @@ func fillLiveFlowModelLatest(ctx context.Context, rows []dto.LiveFlowModel, db *
 				if row.StatusCode != nil {
 					rows[index].LastStatus = *row.StatusCode
 				}
+				rows[index].LastAPIKeyName = keyNames[row.APIGroupKey]
 				break
 			}
 		}
 	}
 	return nil
+}
+
+// liveFlowAPIKeyNames resolves the display name for each distinct API group key
+// in the latest-event rows. Unknown keys stay empty rather than exposing the raw
+// key.
+func liveFlowAPIKeyNames(ctx context.Context, db *gorm.DB, latest []liveFlowLatestRow) (map[string]string, error) {
+	keys := make([]string, 0, len(latest))
+	seen := make(map[string]struct{}, len(latest))
+	for _, row := range latest {
+		if row.APIGroupKey == "" {
+			continue
+		}
+		if _, ok := seen[row.APIGroupKey]; ok {
+			continue
+		}
+		seen[row.APIGroupKey] = struct{}{}
+		keys = append(keys, row.APIGroupKey)
+	}
+	names := make(map[string]string, len(keys))
+	if len(keys) == 0 {
+		return names, nil
+	}
+	var keyRows []entities.CPAAPIKey
+	if err := db.WithContext(ctx).Clauses(dbresolver.Read).
+		Where("api_key IN ?", keys).
+		Find(&keyRows).Error; err != nil {
+		return nil, fmt.Errorf("load live flow model api key names: %w", err)
+	}
+	for _, keyRow := range keyRows {
+		names[keyRow.APIKey] = liveFlowAPIKeyDisplayName(keyRow)
+	}
+	return names, nil
+}
+
+// liveFlowAPIKeyDisplayName returns only the configured key name or operator
+// alias. Unlike the ranking display helper it never falls back to a masked key,
+// so the Live Flow annotation cannot expose any part of the credential.
+func liveFlowAPIKeyDisplayName(row entities.CPAAPIKey) string {
+	if name := strings.TrimSpace(row.KeyName); name != "" {
+		return name
+	}
+	return strings.TrimSpace(row.KeyAlias)
 }

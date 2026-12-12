@@ -253,21 +253,26 @@ arrives.
   failure trails; model fidelity; six periods (today, yesterday, current week,
   previous week, current month, previous month); per-period model count, request
   total, and previous-period trend; fullscreen diagram viewport on both routes.
+  Every model block annotates its request count plus the **current** (in-flight)
+  and **last** API key **name**; the raw key is never sent or rendered.
 - **Alias naming (must survive):** blocks group by
   `COALESCE(NULLIF(TRIM(model_alias), ''), model)`; `source_models` is reported;
   `buildLiveFlowAliasMap` folds live events onto the alias block.
 - **Canvas layout (must survive):** `liveFlowRingRadius` grows with model count;
   `liveFlowNodeZIndex` (10 vs 1) plus `live-flow-node-active` keeps active blocks
-  above idle neighbours. Fullscreen uses the actual canvas wrapper as its target,
+  above idle neighbours. `liveFlowAnchorSides` anchors each edge on the side that
+  faces the other block (router top ↔ provider bottom when the provider is above,
+  and so on). Fullscreen uses the actual canvas wrapper as its target,
   retains its `IconButton` inside that target, and leaves period/status/history
   chrome in the page.
 - **Invariants:** metadata only — no prompts, bodies, headers, or credentials;
-  history is on-demand over `usage_events` (generation only, reader pool, bounded
-  `LIMIT`); no new table, no background runner; `usage_events_archive` is never
-  queried; history shares the relay's admin + viewer authorization. Fullscreen
-  uses the browser Fullscreen API, only targets the diagram viewport, releases
-  and restores the root scrollbar gutter, and reacts to `fullscreenchange` rather
-  than overriding native Escape behavior.
+  the API key annotation carries only the configured key name (or operator
+  alias), never the raw or masked key; history is on-demand over `usage_events`
+  (generation only, reader pool, bounded `LIMIT`); no new table, no background
+  runner; `usage_events_archive` is never queried; history shares the relay's
+  admin + viewer authorization. Fullscreen uses the browser Fullscreen API, only
+  targets the diagram viewport, releases and restores the root scrollbar gutter,
+  and reacts to `fullscreenchange` rather than overriding native Escape behavior.
 - **Documentation:** `ARCHITECTURE.md` §4/§7, `SPECIFICATION.md` UC-2a/2c/2d,
   `CHANGELOG.md`, `session.md`, `CODE_GRAPH.md`, `README.md` / `README.zh.md`,
   `web/src/features/usage/README.md`.

@@ -25,6 +25,9 @@ type Model struct {
 	LastSeenAt    time.Time `json:"last_seen_at"`
 	LastLatencyMS int64     `json:"last_latency_ms"`
 	LastStatus    int       `json:"last_status"`
+	// LastAPIKeyName is the display name of the API key that sent the newest
+	// request for this model. The raw key is never exposed.
+	LastAPIKeyName string `json:"last_api_key_name,omitempty"`
 }
 
 // ModelsResponse is the Live Flow history payload for one selected period.
@@ -69,15 +72,16 @@ func (s *Service) Models(ctx context.Context, period Period) (ModelsResponse, er
 	models := make([]Model, 0, len(rows))
 	for _, row := range rows {
 		models = append(models, Model{
-			Model:         row.Model,
-			SourceModels:  row.SourceModels,
-			RequestCount:  row.RequestCount,
-			SuccessCount:  row.SuccessCount,
-			FailureCount:  row.FailureCount,
-			TotalTokens:   row.TotalTokens,
-			LastSeenAt:    row.LastSeenAt,
-			LastLatencyMS: row.LastLatencyMS,
-			LastStatus:    row.LastStatus,
+			Model:          row.Model,
+			SourceModels:   row.SourceModels,
+			RequestCount:   row.RequestCount,
+			SuccessCount:   row.SuccessCount,
+			FailureCount:   row.FailureCount,
+			TotalTokens:    row.TotalTokens,
+			LastSeenAt:     row.LastSeenAt,
+			LastLatencyMS:  row.LastLatencyMS,
+			LastStatus:     row.LastStatus,
+			LastAPIKeyName: row.LastAPIKeyName,
 		})
 	}
 

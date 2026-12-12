@@ -24,4 +24,8 @@ type LiveFlowModel struct {
 	LastSeenAt    time.Time
 	LastLatencyMS int64
 	LastStatus    int
+	// LastAPIKeyName is the display name of the API key that sent the newest
+	// request for this model. It is resolved from cpa_api_keys and never
+	// carries the raw key.
+	LastAPIKeyName string
 }

@@ -242,6 +242,8 @@ export function LiveFlowPanel() {
     failures: model.failures,
     latestStatus: model.latestStatus,
     latestLatencyMs: model.latestLatencyMs,
+    currentApiKeyName: model.currentApiKeyName,
+    lastApiKeyName: model.lastApiKeyName,
     isActive: model.activeRequests > 0,
     color: model.activeRequests > 0
       ? LIVE_FLOW_PENDING_COLOR

@@ -20,6 +20,8 @@ export interface LiveFlowHistoricalModel {
   last_seen_at: string
   last_latency_ms: number
   last_status: number
+  /** Display name of the API key that sent the newest request for this model. */
+  last_api_key_name?: string
 }
 
 export interface LiveFlowModelsResponse {

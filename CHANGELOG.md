@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Live Flow model annotations and facing edge anchors.** Every model block on
+  `/live-flow` and `/key-live-flow` now annotates its request count plus the
+  **current** (in-flight) and **last** API key **name**. The root CPA resolves the
+  name from its configured `api-key-names` map and publishes only
+  `api_key_name`; the history endpoint resolves the newest request's name from
+  `cpa_api_keys` (`key_name`, then `key_alias`) and never falls back to a masked
+  key, so no part of the credential is exposed. Edges now anchor on the side that
+  faces the other block (`liveFlowAnchorSides`): a model block above CLIProxyAPI
+  connects router-top to block-bottom, a block below connects router-bottom to
+  block-top, and the same rule applies left and right. Both routes share the same
+  canvas. Added en/zh/zh-TW labels and tests for the annotation, the history
+  contract, and the anchor sides; PF-04 now protects the behavior.
+
 - **Synchronized `upstream/main` at `b835dc56` into `dev`.** Merge commit
   `5731ecb4` incorporated subscription billing, credential subscription renewal,
   and subscription quota analysis while preserving fork-specific viewer masking,

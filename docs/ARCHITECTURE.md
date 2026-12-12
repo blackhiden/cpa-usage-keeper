@@ -281,8 +281,8 @@ Key invariants:
   browser opens Keeper’s authenticated `/api/v1/live-flow/ws` endpoint; Keeper
   then opens CPA’s `/live-flow/ws` stream with a server-held optional client
   key and relays only the existing metadata event contract (`id`, `ts`,
-  `method`, `path`, `model`, `status`, `latency_ms`). The client never receives
-  `CPA_MANAGEMENT_KEY` or `CPA_LIVE_FLOW_API_KEY`. API key viewers see a global view: they observe metadata for all requests
+  `method`, `path`, `model`, `api_key_name`, `status`, `latency_ms`). The client
+  never receives `CPA_MANAGEMENT_KEY` or `CPA_LIVE_FLOW_API_KEY`. API key viewers see a global view: they observe metadata for all requests
   across all API keys, with a privacy notice explaining the scope. No prompts,. The `model` field is the request's
   routed model ID and is preserved verbatim; Keeper does not replace it with a
   local registry default. Keeper visualizes `started` as an animated amber
@@ -311,12 +311,23 @@ Key invariants:
   Each history row reports its grouped real names in `source_models`, and the
   client uses that map to fold live stream events (which carry only the routed
   model name) onto the matching alias block.
+- **Live Flow model block annotation.** Every block shows its request count plus
+  the **current** (in-flight) and **last** API key **name**. The root CPA resolves
+  the name from its configured `api-key-names` map and publishes only
+  `api_key_name`; the raw key never leaves the process. The history endpoint
+  resolves the newest request's key name from `cpa_api_keys` (`key_name`, then
+  `key_alias`) and never falls back to a masked key. The client tracks the
+  in-flight name from `started` events and the last name from `completed` events,
+  then merges the historical name when the live stream is idle.
 - **Live Flow canvas layout.** Blocks are centered on a ring whose radius grows
   with the model count (`liveFlowRingRadius` in `FlowTopology.tsx`) so
   neighbouring blocks keep a visible gap instead of overlapping. A block with
   in-flight requests or a pending trail is raised above idle blocks
   (`liveFlowNodeZIndex`, 10 vs 1, plus the `live-flow-node-active` class) so a
   busy block and its label are never covered by an overlapping neighbour.
+  `liveFlowAnchorSides` picks the edge handles from the block's ring angle, so an
+  edge always leaves the side of CLIProxyAPI that faces the model block and
+  enters the model block on its facing side (top↔bottom, left↔right).
 - **Live Flow fullscreen canvas.** The shared `LiveFlowPanel` provides the same
   Fullscreen API control on `/live-flow` and `/key-live-flow`. Only the diagram
   viewport enters fullscreen; its button stays available there, and a

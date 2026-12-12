@@ -21,7 +21,7 @@ vi.mock('@xyflow/react', async () => {
   }
 })
 
-import { FlowTopology, liveFlowNodeZIndex, liveFlowRingRadius, type Provider } from '../FlowTopology'
+import { FlowTopology, liveFlowAnchorSides, liveFlowNodeZIndex, liveFlowRingRadius, type Provider } from '../FlowTopology'
 
 const provider = (id: string, activeRequests = 0): Provider => ({ id, name: id, activeRequests })
 
@@ -65,6 +65,17 @@ describe('live flow topology layout', () => {
 
   it('raises active blocks above idle ones', () => {
     expect(liveFlowNodeZIndex(true)).toBeGreaterThan(liveFlowNodeZIndex(false))
+  })
+
+  it('anchors each edge on the side facing the other block', () => {
+    // Provider above the router: router top -> provider bottom.
+    expect(liveFlowAnchorSides(-Math.PI / 2)).toEqual({ sourceHandle: 'top', targetHandle: 'bottom' })
+    // Provider below the router: router bottom -> provider top.
+    expect(liveFlowAnchorSides(Math.PI / 2)).toEqual({ sourceHandle: 'bottom', targetHandle: 'top' })
+    // Provider to the right: router right -> provider left.
+    expect(liveFlowAnchorSides(0)).toEqual({ sourceHandle: 'right', targetHandle: 'left' })
+    // Provider to the left: router left -> provider right.
+    expect(liveFlowAnchorSides(Math.PI)).toEqual({ sourceHandle: 'left', targetHandle: 'right' })
   })
 
   it('marks an in-flight block as active and raises it', async () => {

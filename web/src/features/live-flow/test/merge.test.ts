@@ -99,6 +99,24 @@ describe('mergeLiveFlowModels', () => {
     expect(merged[0].name).toBe('sonnet')
   })
 
+  it('carries the last API key name from history and live traffic', () => {
+    const merged = mergeLiveFlowModels(
+      [historical('gpt-5', 2, { last_api_key_name: 'Team Alpha' })],
+      [live('gpt-5', { activeRequests: 1, currentApiKeyName: 'Team Beta', lastApiKeyName: 'Team Beta' })],
+    )
+    expect(merged[0].lastApiKeyName).toBe('Team Beta')
+    expect(merged[0].currentApiKeyName).toBe('Team Beta')
+  })
+
+  it('keeps the historical last API key name when live traffic has none', () => {
+    const merged = mergeLiveFlowModels(
+      [historical('gpt-5', 2, { last_api_key_name: 'Team Alpha' })],
+      [live('gpt-5', { activeRequests: 1 })],
+    )
+    expect(merged[0].lastApiKeyName).toBe('Team Alpha')
+    expect(merged[0].currentApiKeyName).toBeUndefined()
+  })
+
   it('builds the alias map only for models that actually have sources', () => {
     const aliases = buildLiveFlowAliasMap([
       { ...historical('sonnet', 1), source_models: ['kr/claude-sonnet-4.5'] },
