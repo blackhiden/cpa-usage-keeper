@@ -48,17 +48,44 @@ interface FlowTopologyProps {
 // zoom-out steps below the default 1.0 viewport.
 export const liveFlowFitViewOptions = { padding: 0.42, minZoom: 0.35, maxZoom: 0.7 };
 
-// Provider blocks are roughly 190px wide once the name, count and in-flight
-// badge are laid out. The ring radius grows with the model count so
-// neighbouring blocks keep a visible gap instead of overlapping.
-const providerNodeWidth = 190;
+// Provider blocks start at 190px and grow to fit the longest model name so the
+// full name is visible. The ring radius uses the widest block so neighbouring
+// blocks keep a visible gap instead of overlapping.
+const providerNodeMinWidth = 190;
 const providerRingBaseRadius = 250;
 const providerRingMinGap = 28;
+// Horizontal chrome around the model name: padding, border, count, in-flight
+// badge, active dot, and the flex gaps between them.
+const providerNodeChromeWidth = 120;
+const providerNodeNameFont = '500 14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
-export function liveFlowRingRadius(nodeCount: number): number {
+let providerNameMeasureContext: CanvasRenderingContext2D | null | undefined;
+
+function measureProviderNameWidth(name: string): number {
+  if (providerNameMeasureContext === undefined) {
+    providerNameMeasureContext = typeof document === 'undefined'
+      ? null
+      : document.createElement('canvas').getContext('2d');
+  }
+  if (!providerNameMeasureContext) return name.length * 8.5;
+  providerNameMeasureContext.font = providerNodeNameFont;
+  return providerNameMeasureContext.measureText(name).width;
+}
+
+// liveFlowNodeWidth returns the shared block width: the widest model name plus
+// the fixed chrome, never below the base width.
+export function liveFlowNodeWidth(providers: readonly Pick<Provider, 'name'>[]): number {
+  let widest = 0;
+  for (const provider of providers) {
+    widest = Math.max(widest, measureProviderNameWidth(provider.name));
+  }
+  return Math.max(providerNodeMinWidth, Math.ceil(widest + providerNodeChromeWidth));
+}
+
+export function liveFlowRingRadius(nodeCount: number, nodeWidth = providerNodeMinWidth): number {
   if (nodeCount <= 1) return 0;
   // Chord length between neighbours must cover one block plus a gap.
-  const chord = providerNodeWidth + providerRingMinGap;
+  const chord = nodeWidth + providerRingMinGap;
   const required = chord / (2 * Math.sin(Math.PI / nodeCount));
   return Math.max(providerRingBaseRadius, Math.ceil(required));
 }
@@ -105,7 +132,8 @@ export function FlowTopology({ providers, trails = {} }: FlowTopologyProps) {
       zIndex: activeRequests > 0 ? providerNodeActiveZIndex : providerNodeBaseZIndex,
     };
 
-    const radius = liveFlowRingRadius(providers.length);
+    const nodeWidth = liveFlowNodeWidth(providers);
+    const radius = liveFlowRingRadius(providers.length, nodeWidth);
     // A block is active while it has in-flight requests or a live trail, so its
     // label is never covered by a neighbouring block.
     const activeTrailModels = new Set(
@@ -119,7 +147,7 @@ export function FlowTopology({ providers, trails = {} }: FlowTopologyProps) {
       const angle = (index / total) * 2 * Math.PI - Math.PI / 2;
       // Center each block on its ring point; otherwise every block hangs to the
       // right of its anchor and neighbouring labels collide.
-      const x = Math.cos(angle) * radius - providerNodeWidth / 2;
+      const x = Math.cos(angle) * radius - nodeWidth / 2;
       const y = Math.sin(angle) * radius;
       const isActive = (provider.activeRequests ?? 0) > 0 || activeTrailModels.has(provider.id);
 
@@ -140,6 +168,7 @@ export function FlowTopology({ providers, trails = {} }: FlowTopologyProps) {
           activeRequests: provider.activeRequests,
           currentApiKeyName: provider.currentApiKeyName,
           lastApiKeyName: provider.lastApiKeyName,
+          nodeWidth,
         },
       };
     });

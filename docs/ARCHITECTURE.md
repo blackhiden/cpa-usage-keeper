@@ -321,7 +321,10 @@ Key invariants:
   then merges the historical name when the live stream is idle.
 - **Live Flow canvas layout.** Blocks are centered on a ring whose radius grows
   with the model count (`liveFlowRingRadius` in `FlowTopology.tsx`) so
-  neighbouring blocks keep a visible gap instead of overlapping. A block with
+  neighbouring blocks keep a visible gap instead of overlapping. `liveFlowNodeWidth`
+  measures the longest model name and grows the shared block width so the full
+  name is visible; `liveFlowRingRadius` uses that width for the chord, so wider
+  blocks still keep a visible gap. A block with
   in-flight requests or a pending trail is raised above idle blocks
   (`liveFlowNodeZIndex`, 10 vs 1, plus the `live-flow-node-active` class) so a
   busy block and its label are never covered by an overlapping neighbour.

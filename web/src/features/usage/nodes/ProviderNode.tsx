@@ -14,6 +14,7 @@ interface ProviderNodeData {
   latestLatencyMs?: number;
   currentApiKeyName?: string;
   lastApiKeyName?: string;
+  nodeWidth?: number;
 }
 
 export const ProviderNode = memo(({ data }: { data: ProviderNodeData }) => {
@@ -29,6 +30,7 @@ export const ProviderNode = memo(({ data }: { data: ProviderNodeData }) => {
       <div
         className="provider-content"
         style={{
+          width: data.nodeWidth,
           borderColor: data.isActive && data.color ? data.color : undefined,
           boxShadow: data.isActive && data.color ? `0 0 16px ${data.color}` : undefined,
         }}

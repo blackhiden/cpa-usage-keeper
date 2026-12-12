@@ -93,7 +93,9 @@ keys that are synchronized from CPA itself.
   model used in that period as a persistent canvas node. Model blocks are named
   by model alias: when an alias exists it is the block name, otherwise the real
   model name is used, so prefixed real names sharing one alias collapse into a
-  single block. Blocks never overlap and an active block stays in front, so a
+  single block. Model names are shown in full: the block width grows to fit the
+  longest name, and the ring radius grows with it so blocks still never overlap.
+  An active block stays in front, so a
   block handling traffic and its label are never hidden behind a neighbour. Each
   model block annotates its request count plus the **current** (in-flight) and
   **last** API key **name**; only the configured key name or operator alias is

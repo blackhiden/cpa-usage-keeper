@@ -95,7 +95,10 @@ view.
   model name) onto the matching alias block.
 - **Blocks never overlap and active blocks stay on top.** Nodes are centered on
   a ring whose radius grows with the model count
-  (`liveFlowRingRadius`), so neighbouring blocks keep a visible gap. A block
+  (`liveFlowRingRadius`), so neighbouring blocks keep a visible gap. The shared
+  block width grows to fit the longest model name (`liveFlowNodeWidth`), so the
+  full name is shown instead of an ellipsis, and the ring radius uses that width
+  so wider blocks still keep a visible gap. A block
   with in-flight requests or a pending trail is raised above idle blocks
   (`liveFlowNodeZIndex` returns 10 vs 1, plus the `live-flow-node-active`
   class), so a busy block and its label are never covered by a neighbour.

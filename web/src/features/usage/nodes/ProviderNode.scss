@@ -14,7 +14,7 @@
     flex-direction: column;
     gap: 6px;
     box-sizing: border-box;
-    width: 190px;
+    min-width: 190px;
     padding: 10px 16px;
     border-radius: 8px;
     border: 2px solid var(--border-color);
@@ -73,8 +73,6 @@
     font-weight: 500;
     color: var(--text-primary);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
 

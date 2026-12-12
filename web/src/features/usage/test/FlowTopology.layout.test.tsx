@@ -21,7 +21,7 @@ vi.mock('@xyflow/react', async () => {
   }
 })
 
-import { FlowTopology, liveFlowAnchorSides, liveFlowNodeZIndex, liveFlowRingRadius, type Provider } from '../FlowTopology'
+import { FlowTopology, liveFlowAnchorSides, liveFlowNodeWidth, liveFlowNodeZIndex, liveFlowRingRadius, type Provider } from '../FlowTopology'
 
 const provider = (id: string, activeRequests = 0): Provider => ({ id, name: id, activeRequests })
 
@@ -45,6 +45,22 @@ describe('live flow topology layout', () => {
     const blockWidth = 190
     for (const count of [2, 3, 4, 5, 8, 12, 20]) {
       const radius = liveFlowRingRadius(count)
+      const chord = 2 * radius * Math.sin(Math.PI / count)
+      expect(chord, `count=${count} radius=${radius}`).toBeGreaterThanOrEqual(blockWidth)
+    }
+  })
+
+  it('grows the shared block width to fit the longest model name', () => {
+    const short = liveFlowNodeWidth([{ name: 'gpt-5' }])
+    const long = liveFlowNodeWidth([{ name: 'kr/claude-sonnet-4.5-agentic-with-a-very-long-suffix' }])
+    expect(short).toBe(190)
+    expect(long).toBeGreaterThan(short)
+  })
+
+  it('keeps the wider blocks apart by using the shared width', () => {
+    const blockWidth = liveFlowNodeWidth([{ name: 'kr/claude-sonnet-4.5-agentic-with-a-very-long-suffix' }])
+    for (const count of [2, 3, 4, 5, 8, 12, 20]) {
+      const radius = liveFlowRingRadius(count, blockWidth)
       const chord = 2 * radius * Math.sin(Math.PI / count)
       expect(chord, `count=${count} radius=${radius}`).toBeGreaterThanOrEqual(blockWidth)
     }
