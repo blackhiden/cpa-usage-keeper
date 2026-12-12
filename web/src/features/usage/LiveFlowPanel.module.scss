@@ -30,6 +30,12 @@
   gap: 14px;
 }
 
+.audioButton {
+  flex: 0 0 auto;
+  background: var(--floating-surface);
+  border-color: var(--border-color);
+}
+
 .historySummary {
   flex-wrap: wrap;
   gap: 6px 14px;

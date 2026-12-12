@@ -254,7 +254,9 @@ arrives.
   previous week, current month, previous month); per-period model count, request
   total, and previous-period trend; fullscreen diagram viewport on both routes.
   Every model block annotates its request count plus the **current** (in-flight)
-  and **last** API key **name**; the raw key is never sent or rendered.
+  and **last** API key **name**; the raw key is never sent or rendered. A
+  persisted, rate-limited request sound (on by default) plays for `started`
+  events.
 - **Alias naming (must survive):** blocks group by
   `COALESCE(NULLIF(TRIM(model_alias), ''), model)`; `source_models` is reported;
   `buildLiveFlowAliasMap` folds live events onto the alias block.
@@ -267,7 +269,8 @@ arrives.
   chrome in the page.
 - **Invariants:** metadata only — no prompts, bodies, headers, or credentials;
   the API key annotation carries only the configured key name (or operator
-  alias), never the raw or masked key; history is on-demand over `usage_events`
+  alias), never the raw or masked key; the request sound is on by default,
+  synthesized locally, rate-limited, and never blocks the stream; history is on-demand over `usage_events`
   (generation only, reader pool, bounded `LIMIT`); no new table, no background
   runner; `usage_events_archive` is never queried; history shares the relay's
   admin + viewer authorization. Fullscreen uses the browser Fullscreen API, only

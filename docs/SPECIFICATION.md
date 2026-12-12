@@ -100,7 +100,9 @@ keys that are synchronized from CPA itself.
   block handling traffic and its label are never hidden behind a neighbour. Each
   model block annotates its request count plus the **current** (in-flight) and
   **last** API key **name**; only the configured key name or operator alias is
-  shown, never the raw or masked key. Edges anchor on the side that faces the
+  shown, never the raw or masked key. A speaker toggle plays a short,
+  rate-limited sound for each incoming request; it is on by default and the
+  preference is remembered. Edges anchor on the side that faces the
   other block: when a model block sits above CLIProxyAPI, the CLIProxyAPI edge
   leaves its top and the model edge enters its bottom, and the same rule applies
   below, left, and right. The view reports the
@@ -220,8 +222,9 @@ keys that are synchronized from CPA itself.
   Keeper instance. A privacy notice explains the global scope: I see metadata
   (models, providers, latency, status, and the current/last API key **name** per
   model) but no prompts, bodies, headers, or credentials. The viewer page uses
-  the same canvas, annotations, and edge anchoring as the administrator page.
-  This provides operational visibility into current CPA activity.
+  the same canvas, annotations, edge anchoring, and optional request sound as the
+  administrator page. This provides operational visibility into current CPA
+  activity.
 - **UC-17 — Notify the administrator of a failed model test.** As a key holder
   (and, likewise, an administrator), when a model probe fails the administrator
   is notified automatically through a Telegram bot reporting me by **API Key

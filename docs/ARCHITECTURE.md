@@ -340,6 +340,13 @@ Key invariants:
   the browser exits fullscreen (including Escape). The viewport uses the active
   theme, fills the viewport, and releases the root's reserved scrollbar gutter only
   while a fullscreen element is active.
+- **Live Flow request sound.** `web/src/features/usage/liveFlowAudio.ts` synthesizes
+  a short two-tone Web Audio ping (no binary asset) for each `started` event. The
+  header speaker toggle is on by default, persists in `localStorage`
+  (`live-flow-audio-enabled`), and is rate-limited to one ping per 250 ms. The
+  toggle click unlocks the `AudioContext`; a reload with the preference on retries
+  on the first pointer/key gesture. History loads and `completed` events never
+  play it, and audio failures are swallowed so the stream is never affected.
 - **Model-test failure Telegram notifications** are a self-contained feature
   domain. The backend is `internal/telegram/` (request/message contract, bounded
   and redacted reason rendering, a Bot API client with a fixed 10-second timeout

@@ -15,6 +15,23 @@ vi.mock('@/features/live-flow/api', () => ({
   fetchLiveFlowModels: vi.fn().mockRejectedValue(new Error('History is unavailable')),
 }))
 
+const audioMocks = vi.hoisted(() => ({
+  play: vi.fn(),
+  resume: vi.fn(async () => {}),
+  dispose: vi.fn(),
+}))
+
+vi.mock('../liveFlowAudio', () => ({
+  LIVE_FLOW_AUDIO_STORAGE_KEY: 'live-flow-audio-enabled',
+  readStoredLiveFlowAudioEnabled: () => true,
+  storeLiveFlowAudioEnabled: vi.fn(),
+  createLiveFlowAudio: () => ({
+    play: audioMocks.play,
+    resume: audioMocks.resume,
+    dispose: audioMocks.dispose,
+  }),
+}))
+
 import { LiveFlowPanel } from '../LiveFlowPanel'
 
 class TestWebSocket {
@@ -47,6 +64,9 @@ describe('LiveFlowPanel', () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     await i18n.changeLanguage('en')
     TestWebSocket.instances = []
+    audioMocks.play.mockClear()
+    audioMocks.resume.mockClear()
+    audioMocks.dispose.mockClear()
     vi.stubGlobal('WebSocket', TestWebSocket)
     fullscreenElement = null
     originalRequestFullscreen = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'requestFullscreen')
@@ -187,5 +207,29 @@ describe('LiveFlowPanel', () => {
     expect(container.textContent).toContain('CLIProxyAPI Live Flow is unavailable')
     expect(container.querySelector('[data-live-flow-retry]')?.textContent).toBe('Retry connection')
     expect(TestWebSocket.instances).toHaveLength(1)
+  })
+
+  it('toggles the request sound and plays it for started events only', async () => {
+    await act(async () => root.render(<LiveFlowPanel />))
+    const toggle = container.querySelector<HTMLButtonElement>('[data-live-flow-audio]')
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true')
+
+    await act(async () => toggle?.click())
+    expect(toggle?.getAttribute('aria-pressed')).toBe('false')
+
+    await act(async () => toggle?.click())
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true')
+    expect(audioMocks.resume).toHaveBeenCalled()
+
+    const socket = TestWebSocket.instances[0]
+    await act(async () => socket.onmessage?.(new MessageEvent('message', {
+      data: JSON.stringify({ id: 'flow-1', ts: 1_768_000_000_000, event: 'started', method: 'POST', path: '/v1/responses', model: 'gpt-5', status: 0, latency_ms: 0 }),
+    })))
+    expect(audioMocks.play).toHaveBeenCalledTimes(1)
+
+    await act(async () => socket.onmessage?.(new MessageEvent('message', {
+      data: JSON.stringify({ id: 'flow-1', ts: 1_768_000_000_100, event: 'completed', method: 'POST', path: '/v1/responses', model: 'gpt-5', status: 200, latency_ms: 100 }),
+    })))
+    expect(audioMocks.play).toHaveBeenCalledTimes(1)
   })
 })

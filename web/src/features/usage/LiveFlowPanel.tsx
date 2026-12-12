@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconButton } from '@/components/ui/IconButton'
-import { IconMaximize, IconMinimize } from '@/components/ui/icons'
+import { IconMaximize, IconMinimize, IconVolume2, IconVolumeX } from '@/components/ui/icons'
 import { liveFlowWebSocketURL } from '@/lib/api'
 import { fetchLiveFlowModels } from '@/features/live-flow/api'
 import { mergeLiveFlowModels } from '@/features/live-flow/merge'
@@ -11,6 +11,7 @@ import { computeLiveFlowTrends } from '@/features/live-flow/trend'
 import type { LiveFlowHistoricalModel, LiveFlowPeriod } from '@/features/live-flow/types'
 import { FlowTopology, type Provider } from './FlowTopology'
 import { appendLiveFlowEvent, applyLiveFlowEvent, deriveLiveFlowModels, formatLiveFlowTime, LIVE_FLOW_COMPLETED_TRAIL_DURATION_MS, LIVE_FLOW_PENDING_COLOR, parseLiveFlowEvent, parseLiveFlowRelayError, toLiveFlowTrail, type LiveFlowActiveRequests, type LiveFlowEvent, type LiveFlowRelayError, type LiveFlowTrail } from './liveFlow'
+import { createLiveFlowAudio, readStoredLiveFlowAudioEnabled, storeLiveFlowAudioEnabled, type LiveFlowAudio } from './liveFlowAudio'
 import styles from './LiveFlowPanel.module.scss'
 
 type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'unavailable'
@@ -52,6 +53,48 @@ export function LiveFlowPanel() {
   const [resolvedPeriod, setResolvedPeriod] = useState<LiveFlowPeriod | null>(null)
   const historyState: 'loading' | 'ready' | 'error' =
     resolvedPeriod !== period ? 'loading' : historyStatus === 'error' ? 'error' : 'ready'
+
+  const [audioEnabled, setAudioEnabled] = useState(() => readStoredLiveFlowAudioEnabled(
+    typeof window === 'undefined' ? undefined : window.localStorage,
+  ))
+  const audioEnabledRef = useRef(audioEnabled)
+  const audioRef = useRef<LiveFlowAudio | null>(null)
+
+  useEffect(() => {
+    audioEnabledRef.current = audioEnabled
+  }, [audioEnabled])
+
+  useEffect(() => () => {
+    audioRef.current?.dispose()
+    audioRef.current = null
+  }, [])
+
+  // A reload can leave the AudioContext suspended until a user gesture; unlock
+  // it on the first interaction when the preference is already on.
+  useEffect(() => {
+    if (!audioEnabled) return
+    const unlock = () => {
+      if (!audioRef.current) audioRef.current = createLiveFlowAudio()
+      void audioRef.current?.resume()
+    }
+    window.addEventListener('pointerdown', unlock, { once: true })
+    window.addEventListener('keydown', unlock, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
+  }, [audioEnabled])
+
+  const toggleAudio = () => {
+    const next = !audioEnabled
+    audioEnabledRef.current = next
+    setAudioEnabled(next)
+    storeLiveFlowAudioEnabled(typeof window === 'undefined' ? undefined : window.localStorage, next)
+    if (next) {
+      if (!audioRef.current) audioRef.current = createLiveFlowAudio()
+      void audioRef.current?.resume()
+    }
+  }
 
   // Period history is fetched on demand; the live WebSocket keeps running so a
   // history failure never disables the canvas.
@@ -182,6 +225,10 @@ export function LiveFlowPanel() {
           }
           const event = parseLiveFlowEvent(payload)
           if (!event || !active) return
+          if (event.event === 'started' && audioEnabledRef.current) {
+            if (!audioRef.current) audioRef.current = createLiveFlowAudio()
+            audioRef.current?.play()
+          }
           const trail = toLiveFlowTrail(event)
           setEvents((current) => appendLiveFlowEvent(current, event))
           setActiveRequests((current) => applyLiveFlowEvent(current, event))
@@ -264,6 +311,17 @@ export function LiveFlowPanel() {
           <p className={styles.subtitle}>{t('usage_stats.live_flow_subtitle')}</p>
         </div>
         <div className={styles.headerActions}>
+          <IconButton
+            className={styles.audioButton}
+            size="sm"
+            ariaLabel={t(audioEnabled ? 'usage_stats.live_flow_audio_disable' : 'usage_stats.live_flow_audio_enable')}
+            title={t(audioEnabled ? 'usage_stats.live_flow_audio_disable' : 'usage_stats.live_flow_audio_enable')}
+            aria-pressed={audioEnabled}
+            data-live-flow-audio
+            onClick={toggleAudio}
+          >
+            {audioEnabled ? <IconVolume2 size={16} /> : <IconVolumeX size={16} />}
+          </IconButton>
           <LiveFlowPeriodSelect period={period} onPeriodChange={handlePeriodChange} />
           <div className={styles.status} data-state={connectionState} aria-live="polite">
             <span className={styles.statusDot} aria-hidden="true" />

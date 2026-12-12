@@ -113,3 +113,9 @@ view.
   from the block's ring angle: a model block above CLIProxyAPI connects
   router-top to block-bottom, a block below connects router-bottom to block-top,
   and the same rule applies left and right.
+- **Request sound.** A speaker toggle in the header plays a short, soft Web Audio
+  "ping" for each `started` event. It is on by default, persists in
+  `localStorage` (`live-flow-audio-enabled`), and is rate-limited to one ping per
+  250 ms so a traffic burst does not become a machine gun. The toggle click
+  unlocks the `AudioContext`; a reload with the preference on retries on the
+  first pointer/key gesture. History loads and `completed` events never play it.
