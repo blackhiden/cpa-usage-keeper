@@ -5,12 +5,14 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - **Live Flow request sound.** A speaker toggle in the Live Flow header plays a
-  short, soft Web Audio "ping" for each incoming (`started`) request. It is on by
-  default, persists in `localStorage` (`live-flow-audio-enabled`), and is
-  rate-limited to one ping per 250 ms so a traffic burst does not become a
-  machine gun. The toggle click unlocks the `AudioContext`; a reload with the
-  preference on retries on the first pointer/key gesture. History loads and
-  `completed` events never play it. Shared by `/live-flow` and `/key-live-flow`.
+  short, soft Web Audio "ping" for each incoming (`started`) request and a lower,
+  shorter tone for `completed` events with `status >= 400`. It is on by default,
+  persists in `localStorage`, and is rate-limited to one sound per 250 ms. The
+  adjacent settings popover adds a volume slider, a visibility mode (always /
+  hidden / visible), a per-model mute list, and a **Play sample** button. The
+  toggle click unlocks the `AudioContext`; a reload with the preference on retries
+  on the first pointer/key gesture. History loads and successful `completed`
+  events never play a sound. Shared by `/live-flow` and `/key-live-flow`.
 
 - **Live Flow model annotations and facing edge anchors.** Every model block on
   `/live-flow` and `/key-live-flow` now annotates its request count plus the

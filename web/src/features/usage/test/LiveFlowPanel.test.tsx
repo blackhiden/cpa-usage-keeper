@@ -17,17 +17,36 @@ vi.mock('@/features/live-flow/api', () => ({
 
 const audioMocks = vi.hoisted(() => ({
   play: vi.fn(),
+  playFailure: vi.fn(),
+  playSample: vi.fn(),
   resume: vi.fn(async () => {}),
+  setVolume: vi.fn(),
   dispose: vi.fn(),
 }))
 
 vi.mock('../liveFlowAudio', () => ({
   LIVE_FLOW_AUDIO_STORAGE_KEY: 'live-flow-audio-enabled',
   readStoredLiveFlowAudioEnabled: () => true,
+  readStoredLiveFlowAudioVolume: () => 0.4,
+  readStoredLiveFlowAudioVisibility: () => 'always',
+  readStoredLiveFlowAudioMutedModels: () => [],
   storeLiveFlowAudioEnabled: vi.fn(),
+  storeLiveFlowAudioVolume: vi.fn(),
+  storeLiveFlowAudioVisibility: vi.fn(),
+  storeLiveFlowAudioMutedModels: vi.fn(),
+  shouldPlayLiveFlowAudio: (enabled: boolean, visibility: string, muted: string[], model?: string) => {
+    if (!enabled) return false
+    if (model && muted.some((entry) => entry.toLowerCase() === model.toLowerCase())) return false
+    if (visibility === 'hidden' && document.visibilityState !== 'hidden') return false
+    if (visibility === 'visible' && document.visibilityState !== 'visible') return false
+    return true
+  },
   createLiveFlowAudio: () => ({
     play: audioMocks.play,
+    playFailure: audioMocks.playFailure,
+    playSample: audioMocks.playSample,
     resume: audioMocks.resume,
+    setVolume: audioMocks.setVolume,
     dispose: audioMocks.dispose,
   }),
 }))
@@ -50,6 +69,12 @@ class TestWebSocket {
   }
 }
 
+function setNativeValue(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  setter?.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
 describe('LiveFlowPanel', () => {
   let container: HTMLDivElement
   let root: Root
@@ -65,7 +90,10 @@ describe('LiveFlowPanel', () => {
     await i18n.changeLanguage('en')
     TestWebSocket.instances = []
     audioMocks.play.mockClear()
+    audioMocks.playFailure.mockClear()
+    audioMocks.playSample.mockClear()
     audioMocks.resume.mockClear()
+    audioMocks.setVolume.mockClear()
     audioMocks.dispose.mockClear()
     vi.stubGlobal('WebSocket', TestWebSocket)
     fullscreenElement = null
@@ -229,6 +257,73 @@ describe('LiveFlowPanel', () => {
 
     await act(async () => socket.onmessage?.(new MessageEvent('message', {
       data: JSON.stringify({ id: 'flow-1', ts: 1_768_000_000_100, event: 'completed', method: 'POST', path: '/v1/responses', model: 'gpt-5', status: 200, latency_ms: 100 }),
+    })))
+    expect(audioMocks.play).toHaveBeenCalledTimes(1)
+  })
+
+  it('plays the failure tone for completed events with an error status', async () => {
+    await act(async () => root.render(<LiveFlowPanel />))
+    const socket = TestWebSocket.instances[0]
+    await act(async () => socket.onmessage?.(new MessageEvent('message', {
+      data: JSON.stringify({ id: 'flow-1', ts: 1_768_000_000_000, event: 'completed', method: 'POST', path: '/v1/responses', model: 'gpt-5', status: 500, latency_ms: 42 }),
+    })))
+    expect(audioMocks.playFailure).toHaveBeenCalledTimes(1)
+
+    await act(async () => socket.onmessage?.(new MessageEvent('message', {
+      data: JSON.stringify({ id: 'flow-2', ts: 1_768_000_000_100, event: 'completed', method: 'POST', path: '/v1/responses', model: 'gpt-5', status: 200, latency_ms: 42 }),
+    })))
+    expect(audioMocks.playFailure).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the audio settings and applies volume, mute, and sample', async () => {
+    await act(async () => root.render(<LiveFlowPanel />))
+    const settingsButton = container.querySelector<HTMLButtonElement>('[data-live-flow-audio-settings]')
+    await act(async () => settingsButton?.click())
+    const dialog = container.querySelector('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+
+    const volume = dialog?.querySelector<HTMLInputElement>('#live-flow-audio-volume')
+    await act(async () => {
+      if (volume) setNativeValue(volume, '75')
+    })
+    expect(audioMocks.setVolume).toHaveBeenCalledWith(0.75)
+
+    const muteInput = dialog?.querySelector<HTMLInputElement>('input[type="text"]')
+    await act(async () => {
+      if (muteInput) setNativeValue(muteInput, 'gpt-5')
+    })
+    const muteButton = Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+      .find((button) => button.textContent === 'Mute')
+    await act(async () => muteButton?.click())
+    expect(dialog?.textContent).toContain('gpt-5')
+
+    const sampleButton = Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+      .find((button) => button.textContent === 'Play sample')
+    await act(async () => sampleButton?.click())
+    expect(audioMocks.playSample).toHaveBeenCalled()
+  })
+
+  it('skips the sound for a muted model', async () => {
+    await act(async () => root.render(<LiveFlowPanel />))
+    const settingsButton = container.querySelector<HTMLButtonElement>('[data-live-flow-audio-settings]')
+    await act(async () => settingsButton?.click())
+    const dialog = container.querySelector('[role="dialog"]')
+    const muteInput = dialog?.querySelector<HTMLInputElement>('input[type="text"]')
+    await act(async () => {
+      if (muteInput) setNativeValue(muteInput, 'gpt-5')
+    })
+    const muteButton = Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+      .find((button) => button.textContent === 'Mute')
+    await act(async () => muteButton?.click())
+
+    const socket = TestWebSocket.instances[0]
+    await act(async () => socket.onmessage?.(new MessageEvent('message', {
+      data: JSON.stringify({ id: 'flow-1', ts: 1_768_000_000_000, event: 'started', method: 'POST', path: '/v1/responses', model: 'gpt-5', status: 0, latency_ms: 0 }),
+    })))
+    expect(audioMocks.play).not.toHaveBeenCalled()
+
+    await act(async () => socket.onmessage?.(new MessageEvent('message', {
+      data: JSON.stringify({ id: 'flow-2', ts: 1_768_000_000_100, event: 'started', method: 'POST', path: '/v1/responses', model: 'claude', status: 0, latency_ms: 0 }),
     })))
     expect(audioMocks.play).toHaveBeenCalledTimes(1)
   })

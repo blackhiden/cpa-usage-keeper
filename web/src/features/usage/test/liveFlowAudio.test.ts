@@ -3,10 +3,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createLiveFlowAudio,
+  isLiveFlowAudioModelMuted,
+  LIVE_FLOW_AUDIO_DEFAULT_VOLUME,
   LIVE_FLOW_AUDIO_MIN_INTERVAL_MS,
   LIVE_FLOW_AUDIO_STORAGE_KEY,
   readStoredLiveFlowAudioEnabled,
+  readStoredLiveFlowAudioMutedModels,
+  readStoredLiveFlowAudioVisibility,
+  readStoredLiveFlowAudioVolume,
+  shouldPlayLiveFlowAudio,
   storeLiveFlowAudioEnabled,
+  storeLiveFlowAudioMutedModels,
+  storeLiveFlowAudioVisibility,
+  storeLiveFlowAudioVolume,
 } from '../liveFlowAudio'
 
 class FakeAudioParam {
@@ -98,5 +107,76 @@ describe('live flow audio', () => {
     const context = FakeAudioContext.instances[0]
     audio?.dispose()
     expect(context.close).toHaveBeenCalled()
+  })
+
+  it('round-trips volume, visibility, and muted models', () => {
+    const storage = new Map<string, string>()
+    const adapter = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, value) },
+    }
+    expect(readStoredLiveFlowAudioVolume(adapter)).toBe(LIVE_FLOW_AUDIO_DEFAULT_VOLUME)
+    storeLiveFlowAudioVolume(adapter, 0.75)
+    expect(readStoredLiveFlowAudioVolume(adapter)).toBe(0.75)
+    expect(readStoredLiveFlowAudioVisibility(adapter)).toBe('always')
+    storeLiveFlowAudioVisibility(adapter, 'hidden')
+    expect(readStoredLiveFlowAudioVisibility(adapter)).toBe('hidden')
+    expect(readStoredLiveFlowAudioMutedModels(adapter)).toEqual([])
+    storeLiveFlowAudioMutedModels(adapter, ['gpt-5', 'claude'])
+    expect(readStoredLiveFlowAudioMutedModels(adapter)).toEqual(['gpt-5', 'claude'])
+  })
+
+  it('matches muted models case-insensitively', () => {
+    expect(isLiveFlowAudioModelMuted('gpt-5', ['GPT-5'])).toBe(true)
+    expect(isLiveFlowAudioModelMuted('gpt-5', ['claude'])).toBe(false)
+    expect(isLiveFlowAudioModelMuted(undefined, ['gpt-5'])).toBe(false)
+  })
+
+  it('respects the enabled flag, visibility mode, and mute list', () => {
+    expect(shouldPlayLiveFlowAudio(false, 'always', [], 'gpt-5', 'visible')).toBe(false)
+    expect(shouldPlayLiveFlowAudio(true, 'always', [], 'gpt-5', 'visible')).toBe(true)
+    expect(shouldPlayLiveFlowAudio(true, 'hidden', [], 'gpt-5', 'visible')).toBe(false)
+    expect(shouldPlayLiveFlowAudio(true, 'hidden', [], 'gpt-5', 'hidden')).toBe(true)
+    expect(shouldPlayLiveFlowAudio(true, 'visible', [], 'gpt-5', 'hidden')).toBe(false)
+    expect(shouldPlayLiveFlowAudio(true, 'visible', [], 'gpt-5', 'visible')).toBe(true)
+    expect(shouldPlayLiveFlowAudio(true, 'always', ['gpt-5'], 'gpt-5', 'visible')).toBe(false)
+    expect(shouldPlayLiveFlowAudio(true, 'always', ['claude'], 'gpt-5', 'visible')).toBe(true)
+  })
+
+  it('plays a lower, shorter failure tone', () => {
+    stubAudioContext()
+    const audio = createLiveFlowAudio(() => 0)
+    audio?.playFailure()
+    const context = FakeAudioContext.instances[0]
+    const oscillators = context.createOscillator.mock.results.map((result) => result.value as FakeOscillatorNode)
+    expect(oscillators).toHaveLength(2)
+    expect(oscillators[0].frequency.setValueAtTime).toHaveBeenCalledWith(330, expect.any(Number))
+    expect(oscillators[1].frequency.setValueAtTime).toHaveBeenCalledWith(220, expect.any(Number))
+  })
+
+  it('plays both tones for the sample', () => {
+    stubAudioContext()
+    const audio = createLiveFlowAudio(() => 0)
+    audio?.playSample()
+    expect(FakeAudioContext.instances[0].createOscillator).toHaveBeenCalledTimes(4)
+  })
+
+  it('applies the configured volume to the gain peak', () => {
+    stubAudioContext()
+    const audio = createLiveFlowAudio(() => 0, 0.5)
+    audio?.play()
+    const context = FakeAudioContext.instances[0]
+    const gain = context.createGain.mock.results[0].value as FakeGainNode
+    expect(gain.gain.exponentialRampToValueAtTime).toHaveBeenCalledWith(0.1, expect.any(Number))
+  })
+
+  it('updates the gain when the volume changes', () => {
+    stubAudioContext()
+    const audio = createLiveFlowAudio(() => 0, 0.5)
+    audio?.setVolume(1)
+    audio?.play()
+    const context = FakeAudioContext.instances[0]
+    const gain = context.createGain.mock.results[0].value as FakeGainNode
+    expect(gain.gain.exponentialRampToValueAtTime).toHaveBeenCalledWith(0.2, expect.any(Number))
   })
 })

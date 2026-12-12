@@ -101,8 +101,10 @@ keys that are synchronized from CPA itself.
   model block annotates its request count plus the **current** (in-flight) and
   **last** API key **name**; only the configured key name or operator alias is
   shown, never the raw or masked key. A speaker toggle plays a short,
-  rate-limited sound for each incoming request; it is on by default and the
-  preference is remembered. Edges anchor on the side that faces the
+  rate-limited sound for each incoming request and a lower tone for failed
+  completions; it is on by default and the preference is remembered. Its settings
+  popover offers volume, a visibility mode (always / hidden / visible), a
+  per-model mute list, and a sample preview. Edges anchor on the side that faces the
   other block: when a model block sits above CLIProxyAPI, the CLIProxyAPI edge
   leaves its top and the model edge enters its bottom, and the same rule applies
   below, left, and right. The view reports the

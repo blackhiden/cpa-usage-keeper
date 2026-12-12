@@ -3,15 +3,35 @@
 // opt-in: the toggle is the user gesture that unlocks the AudioContext.
 
 export const LIVE_FLOW_AUDIO_STORAGE_KEY = 'live-flow-audio-enabled'
+export const LIVE_FLOW_AUDIO_VOLUME_STORAGE_KEY = 'live-flow-audio-volume'
+export const LIVE_FLOW_AUDIO_VISIBILITY_STORAGE_KEY = 'live-flow-audio-visibility'
+export const LIVE_FLOW_AUDIO_MUTED_MODELS_STORAGE_KEY = 'live-flow-audio-muted-models'
 export const LIVE_FLOW_AUDIO_MIN_INTERVAL_MS = 250
+export const LIVE_FLOW_AUDIO_DEFAULT_VOLUME = 0.4
+export const LIVE_FLOW_AUDIO_MAX_GAIN = 0.2
+
+export type LiveFlowAudioVisibility = 'always' | 'hidden' | 'visible'
 
 type AudioContextConstructor = typeof AudioContext
+type LiveFlowTone = 'success' | 'failure'
+
+const toneSpecs: Record<LiveFlowTone, { duration: number; tones: ReadonlyArray<readonly [number, number]> }> = {
+  // Incoming request: a bright two-tone "ping".
+  success: { duration: 0.18, tones: [[880, 0], [1320, 0.04]] },
+  // Failure: a lower, shorter two-tone "thud".
+  failure: { duration: 0.12, tones: [[330, 0], [220, 0.03]] },
+}
 
 function resolveAudioContextConstructor(): AudioContextConstructor | null {
   if (typeof window === 'undefined') return null
   const candidate = window.AudioContext
     ?? (window as unknown as { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext
   return candidate ?? null
+}
+
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) return LIVE_FLOW_AUDIO_DEFAULT_VOLUME
+  return Math.min(1, Math.max(0, value))
 }
 
 export function readStoredLiveFlowAudioEnabled(storage?: Pick<Storage, 'getItem'> | null): boolean {
@@ -33,18 +53,112 @@ export function storeLiveFlowAudioEnabled(storage: Pick<Storage, 'setItem'> | nu
   }
 }
 
+export function readStoredLiveFlowAudioVolume(storage?: Pick<Storage, 'getItem'> | null): number {
+  if (!storage) return LIVE_FLOW_AUDIO_DEFAULT_VOLUME
+  try {
+    const raw = storage.getItem(LIVE_FLOW_AUDIO_VOLUME_STORAGE_KEY)
+    if (raw === null) return LIVE_FLOW_AUDIO_DEFAULT_VOLUME
+    return clampVolume(Number(raw))
+  } catch {
+    return LIVE_FLOW_AUDIO_DEFAULT_VOLUME
+  }
+}
+
+export function storeLiveFlowAudioVolume(storage: Pick<Storage, 'setItem'> | null | undefined, volume: number): void {
+  if (!storage) return
+  try {
+    storage.setItem(LIVE_FLOW_AUDIO_VOLUME_STORAGE_KEY, String(clampVolume(volume)))
+  } catch {
+    // ignore
+  }
+}
+
+export function readStoredLiveFlowAudioVisibility(storage?: Pick<Storage, 'getItem'> | null): LiveFlowAudioVisibility {
+  if (!storage) return 'always'
+  try {
+    const raw = storage.getItem(LIVE_FLOW_AUDIO_VISIBILITY_STORAGE_KEY)
+    return raw === 'hidden' || raw === 'visible' ? raw : 'always'
+  } catch {
+    return 'always'
+  }
+}
+
+export function storeLiveFlowAudioVisibility(
+  storage: Pick<Storage, 'setItem'> | null | undefined,
+  visibility: LiveFlowAudioVisibility,
+): void {
+  if (!storage) return
+  try {
+    storage.setItem(LIVE_FLOW_AUDIO_VISIBILITY_STORAGE_KEY, visibility)
+  } catch {
+    // ignore
+  }
+}
+
+export function readStoredLiveFlowAudioMutedModels(storage?: Pick<Storage, 'getItem'> | null): string[] {
+  if (!storage) return []
+  try {
+    const raw = storage.getItem(LIVE_FLOW_AUDIO_MUTED_MODELS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
+  } catch {
+    return []
+  }
+}
+
+export function storeLiveFlowAudioMutedModels(
+  storage: Pick<Storage, 'setItem'> | null | undefined,
+  models: readonly string[],
+): void {
+  if (!storage) return
+  try {
+    storage.setItem(LIVE_FLOW_AUDIO_MUTED_MODELS_STORAGE_KEY, JSON.stringify(models))
+  } catch {
+    // ignore
+  }
+}
+
+export function isLiveFlowAudioModelMuted(model: string | undefined, mutedModels: readonly string[]): boolean {
+  const name = model?.trim().toLowerCase()
+  if (!name) return false
+  return mutedModels.some((entry) => entry.trim().toLowerCase() === name)
+}
+
+export function shouldPlayLiveFlowAudio(
+  enabled: boolean,
+  visibility: LiveFlowAudioVisibility,
+  mutedModels: readonly string[],
+  model: string | undefined,
+  visibilityState: DocumentVisibilityState = typeof document === 'undefined' ? 'visible' : document.visibilityState,
+): boolean {
+  if (!enabled) return false
+  if (isLiveFlowAudioModelMuted(model, mutedModels)) return false
+  if (visibility === 'hidden' && visibilityState !== 'hidden') return false
+  if (visibility === 'visible' && visibilityState !== 'visible') return false
+  return true
+}
+
 export interface LiveFlowAudio {
   play(): void
+  playFailure(): void
+  playSample(): void
   resume(): Promise<void>
+  setVolume(volume: number): void
   dispose(): void
 }
 
-export function createLiveFlowAudio(now: () => number = () => Date.now()): LiveFlowAudio | null {
+export function createLiveFlowAudio(
+  now: () => number = () => Date.now(),
+  initialVolume = LIVE_FLOW_AUDIO_DEFAULT_VOLUME,
+): LiveFlowAudio | null {
   const AudioContextClass = resolveAudioContextConstructor()
   if (!AudioContextClass) return null
 
   let context: AudioContext | null = null
   let lastPlayedAt = Number.NEGATIVE_INFINITY
+  let volume = clampVolume(initialVolume)
 
   const ensureContext = (): AudioContext | null => {
     if (context) return context
@@ -66,7 +180,25 @@ export function createLiveFlowAudio(now: () => number = () => Date.now()): LiveF
     }
   }
 
-  const play = () => {
+  const playTone = (ctx: AudioContext, kind: LiveFlowTone, start: number) => {
+    const spec = toneSpecs[kind]
+    const peak = Math.max(0.0001, volume * LIVE_FLOW_AUDIO_MAX_GAIN)
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.exponentialRampToValueAtTime(peak, start + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + spec.duration)
+    gain.connect(ctx.destination)
+    for (const [frequency, offset] of spec.tones) {
+      const oscillator = ctx.createOscillator()
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(frequency, start + offset)
+      oscillator.connect(gain)
+      oscillator.start(start + offset)
+      oscillator.stop(start + offset + spec.duration)
+    }
+  }
+
+  const playKind = (kind: LiveFlowTone) => {
     const ctx = ensureContext()
     if (!ctx) return
     if (ctx.state === 'suspended') {
@@ -76,24 +208,29 @@ export function createLiveFlowAudio(now: () => number = () => Date.now()): LiveF
     if (timestamp - lastPlayedAt < LIVE_FLOW_AUDIO_MIN_INTERVAL_MS) return
     lastPlayedAt = timestamp
     try {
-      const start = ctx.currentTime
-      const gain = ctx.createGain()
-      gain.gain.setValueAtTime(0.0001, start)
-      gain.gain.exponentialRampToValueAtTime(0.08, start + 0.01)
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18)
-      gain.connect(ctx.destination)
-      // Two short sine tones make a soft "ping" instead of a harsh beep.
-      for (const [frequency, offset] of [[880, 0], [1320, 0.04]] as const) {
-        const oscillator = ctx.createOscillator()
-        oscillator.type = 'sine'
-        oscillator.frequency.setValueAtTime(frequency, start + offset)
-        oscillator.connect(gain)
-        oscillator.start(start + offset)
-        oscillator.stop(start + offset + 0.18)
-      }
+      playTone(ctx, kind, ctx.currentTime)
     } catch {
       // Audio is best-effort; never break the live stream.
     }
+  }
+
+  const playSample = () => {
+    const ctx = ensureContext()
+    if (!ctx) return
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {})
+    }
+    try {
+      const start = ctx.currentTime
+      playTone(ctx, 'success', start)
+      playTone(ctx, 'failure', start + 0.35)
+    } catch {
+      // ignore
+    }
+  }
+
+  const setVolume = (next: number) => {
+    volume = clampVolume(next)
   }
 
   const dispose = () => {
@@ -106,5 +243,12 @@ export function createLiveFlowAudio(now: () => number = () => Date.now()): LiveF
     context = null
   }
 
-  return { play, resume, dispose }
+  return {
+    play: () => playKind('success'),
+    playFailure: () => playKind('failure'),
+    playSample,
+    resume,
+    setVolume,
+    dispose,
+  }
 }

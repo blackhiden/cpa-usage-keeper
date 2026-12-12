@@ -114,8 +114,12 @@ view.
   router-top to block-bottom, a block below connects router-bottom to block-top,
   and the same rule applies left and right.
 - **Request sound.** A speaker toggle in the header plays a short, soft Web Audio
-  "ping" for each `started` event. It is on by default, persists in
-  `localStorage` (`live-flow-audio-enabled`), and is rate-limited to one ping per
-  250 ms so a traffic burst does not become a machine gun. The toggle click
-  unlocks the `AudioContext`; a reload with the preference on retries on the
-  first pointer/key gesture. History loads and `completed` events never play it.
+  "ping" for each `started` event, and a lower, shorter tone for `completed`
+  events with `status >= 400`. It is on by default, persists in `localStorage`,
+  and is rate-limited to one sound per 250 ms so a traffic burst does not become
+  a machine gun. The adjacent settings button opens a popover with a volume
+  slider, a visibility mode (always / only when the tab is hidden / only when
+  visible), a per-model mute list (Telegram-style add and remove), and a **Play
+  sample** button. The toggle click unlocks the `AudioContext`; a reload with the
+  preference on retries on the first pointer/key gesture. History loads and
+  successful `completed` events never play a sound.
