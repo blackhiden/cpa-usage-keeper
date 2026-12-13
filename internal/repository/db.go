@@ -452,13 +452,27 @@ func usageEventAggregationsCaughtUp(tx *gorm.DB) (bool, error) {
 	}
 	if tx.Migrator().HasTable(&entities.ModelRankingAggregationCheckpoint{}) {
 		var modelCheckpoint entities.ModelRankingAggregationCheckpoint
-		if err := tx.Where("name = ?", "model_ranking").Take(&modelCheckpoint).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return true, nil
-			}
+		err := tx.Where("name = ?", "model_ranking").Take(&modelCheckpoint).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			// 行缺失视为未启用，不阻塞归档，继续检查后续水位。
+		case err != nil:
 			return false, fmt.Errorf("load model ranking archive watermark: %w", err)
+		case modelCheckpoint.LastAggregatedUsageEventID < maxEventID:
+			return false, nil
 		}
-		if modelCheckpoint.LastAggregatedUsageEventID < maxEventID {
+	}
+	// model_tokens 与 model_ranking 同构：行缺失视为未启用，不阻塞归档；
+	// 行存在但 cursor 落后时必须保留 raw events，否则 Total Token Model 会永久丢失历史。
+	if tx.Migrator().HasTable(&entities.ModelTokenAggregationCheckpoint{}) {
+		var modelTokenCheckpoint entities.ModelTokenAggregationCheckpoint
+		err := tx.Where("name = ?", "model_tokens").Take(&modelTokenCheckpoint).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			// 行缺失视为未启用，不阻塞归档，继续检查后续水位。
+		case err != nil:
+			return false, fmt.Errorf("load model token archive watermark: %w", err)
+		case modelTokenCheckpoint.LastAggregatedUsageEventID < maxEventID:
 			return false, nil
 		}
 	}

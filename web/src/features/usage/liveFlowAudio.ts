@@ -108,7 +108,7 @@ export function readStoredLiveFlowAudioNotification(
   if (!storage) return LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND
   try {
     const raw = storage.getItem(LIVE_FLOW_AUDIO_NOTIFICATION_STORAGE_KEY)
-    if (raw === 'hidup-jokowi' || raw === 'jokowi-saya-akan-lawan' || raw === 'synth') return raw
+    if (raw === 'anime-ahh' || raw === 'hidup-jokowi' || raw === 'jokowi-saya-akan-lawan' || raw === 'synth') return raw
     return LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND
   } catch {
     return LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND

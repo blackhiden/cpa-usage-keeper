@@ -68,6 +68,11 @@ internal/api ────── Gin router, handlers, auth middleware, DTO mappi
         │                          aggregation over usage_events, seven
         │                          quantitative metrics; HTTP surface in
         │                          internal/modelranking/httpapi)
+        ├── internal/modeltokens ─ Total Token Model feature domain (self-contained:
+        │                          seven local-calendar periods, prefix-normalized
+        │                          per-model token totals from a checkpointed
+        │                          rollup cronjob; HTTP surface in
+        │                          internal/modeltokens/httpapi)
         ├── internal/modeltest ─── bounded regular/streaming CPA model probes;
         │                          HTTP registration in internal/modeltest/httpapi
         ├── internal/telegram ──── model-test failure Telegram notifications
@@ -189,6 +194,11 @@ Key invariants:
 - Daily maintenance at **04:30 local** moves `usage_events` older than **90
   local calendar days** into `usage_events_archive` (cold, permanent,
   reserved as the basis for future schema rebuilds; never queried by APIs).
+  Archiving is deferred while any derived rollup lags behind
+  `MAX(usage_events.id)`: the overview/activity/latency checkpoints, the
+  model-ranking and model-token checkpoints, and per-identity deltas must all
+  be caught up first, so raw events are never archived before the rollups
+  (including Total Token Model) have consumed them.
 - Inbox rows: kept for the current day on success, 7 days on failure.
 - `backup.DatabaseBackupRunner` snapshots the SQLite file (default: enabled,
   every 24h, 7-day retention) using a dedicated store on the writer pool.
@@ -446,6 +456,26 @@ Key invariants:
   cost availability. `web/src/features/model-ranking/` renders cards on both
   `/ranking` and `/key-ranking`; viewer scope is derived from the session and
   never supplied by the browser. API-key ranking calendars use project `TZ`.
+- **Total Token Usage by Model on `/models`** is a self-contained feature domain.
+  The backend is `internal/modeltokens/` (seven half-open local-calendar periods
+  resolved with `timeutil.NormalizeStorageTime`, prefix-normalized model keys,
+  a 30-second read cache) plus `internal/modeltokens/httpapi/` registering the
+  admin `GET /api/v1/model-tokens` and viewer `GET /api/v1/key-model-tokens`
+  routes. `internal/repository/model_token_rollup.go` owns the additive
+  `model_token_period_stats` and `model_token_aggregation_checkpoints` tables.
+  A dedicated `modeltokens.Runner` cronjob (five-minute interval, bounded pages)
+  reads new `usage_events` since its cursor and accumulates day/week/month/all
+  token totals per normalized model in one writer transaction with the cursor,
+  so a page visit never re-sums raw events. The runner logs its backfill
+  progress to stdout (Info per tick while behind, Debug when caught up) so
+  operators can tell a running backfill from a stalled one. `NormalizeModelTokenKey` strips any
+  provider prefix (`openai/gpt-4o` → `gpt-4o`). The totals are the global
+  instance-wide totals for both roles: the viewer route serves the same global
+  payload as the admin route and applies no per-key scoping, matching the
+  wide-scoped model ranking board. The frontend
+  `web/src/features/model-tokens/` renders `ModelTokenUsageSection` below
+  `PricingSettings` on the admin `/models` tab and below `ModelCatalog` on the
+  viewer `/models` page.
 - **Ranking page parity (`/ranking` ↔ `/key-ranking`).** Both routes render the
   same pair of cards: `web/src/features/ranking/RankingPage.tsx`
   (`RankingPage` + `RankingLeaderboardResults`) fed by

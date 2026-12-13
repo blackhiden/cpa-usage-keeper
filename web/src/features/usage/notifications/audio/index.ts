@@ -3,8 +3,9 @@
 // imports to hashed asset URLs at build time.
 import hidupJokowiUrl from './hidup-jokowi.webm'
 import jokowiSayaAkanLawanUrl from './jokowi-saya-akan-lawan.webm'
+import animeAhh from './anime-ahh.webm'
 
-export type LiveFlowNotificationSound = 'hidup-jokowi' | 'jokowi-saya-akan-lawan' | 'synth'
+export type LiveFlowNotificationSound = 'anime-ahh' | 'hidup-jokowi' | 'jokowi-saya-akan-lawan' | 'synth'
 
 export interface LiveFlowNotificationSoundOption {
   id: LiveFlowNotificationSound
@@ -12,6 +13,7 @@ export interface LiveFlowNotificationSoundOption {
 }
 
 export const LIVE_FLOW_NOTIFICATION_SOUNDS: readonly LiveFlowNotificationSoundOption[] = [
+  { id: 'anime-ahh', url: animeAhh },
   { id: 'hidup-jokowi', url: hidupJokowiUrl },
   { id: 'jokowi-saya-akan-lawan', url: jokowiSayaAkanLawanUrl },
   { id: 'synth' },

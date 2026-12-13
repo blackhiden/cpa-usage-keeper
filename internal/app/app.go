@@ -21,6 +21,7 @@ import (
 	"cpa-usage-keeper/internal/logging"
 	"cpa-usage-keeper/internal/modelranking"
 	"cpa-usage-keeper/internal/modeltest"
+	"cpa-usage-keeper/internal/modeltokens"
 	"cpa-usage-keeper/internal/oidc"
 	"cpa-usage-keeper/internal/poller"
 	"cpa-usage-keeper/internal/pricing"
@@ -80,8 +81,10 @@ type App struct {
 	CPAErrors Runner
 	Ranking   Runner
 	// UsageAggregation 是唯一串行调度三类派生聚合事务的后台 runner。
-	UsageAggregation  Runner
-	LocalRanking      Runner
+	UsageAggregation Runner
+	LocalRanking     Runner
+	// ModelTokens is the Total Token Model rollup cronjob (fork feature).
+	ModelTokens       Runner
 	PluginAPIKeys     Runner
 	Maintenance       *StorageCleanupRunner
 	MetadataSync      *MetadataSyncRunner
@@ -152,6 +155,18 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 	if err != nil {
 		recentUsageCache.Close()
 		return nil, fmt.Errorf("initialize model ranking service: %w", err)
+	}
+	// Total Token Model is a self-contained rollup cronjob; a construction
+	// failure must not block startup, so it is optional like the other runners.
+	modelTokensService, err := modeltokens.NewService(db)
+	if err != nil {
+		recentUsageCache.Close()
+		return nil, fmt.Errorf("initialize model token service: %w", err)
+	}
+	modelTokensRunner, err := modeltokens.NewRunner(db)
+	if err != nil {
+		recentUsageCache.Close()
+		return nil, fmt.Errorf("initialize model token runner: %w", err)
 	}
 	pricingSnapshot, err := repository.LoadPricingSnapshot(context.Background(), db)
 	if err != nil {
@@ -300,7 +315,7 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 	authHandler.SetIPEnricher(ipEnricher)
 
 	ready := &App{
-		Config:  &cfg,
+		Config: &cfg,
 		// 对外保留单一 DB 入口，现有服务和后台任务不需要感知物理池。
 		DB: db,
 		// ReadDB 只负责文件 reader 的状态和关闭；内存库与 DB 相同，关闭时只处理一次。
@@ -312,6 +327,7 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 		CPAErrors:         redisErrorIngestRunner,
 		UsageAggregation:  usageAggregationRunner,
 		LocalRanking:      localRankingRunner,
+		ModelTokens:       modelTokensRunner,
 		PluginAPIKeys:     pluginAPIKeyRunner,
 		Maintenance:       NewStorageCleanupRunner(syncService),
 		MetadataSync:      metadataSyncRunner,
@@ -350,6 +366,8 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 				LocalRanking: localRankingService,
 				// Model Ranking is admin-only (Phase 2.25 fork feature)
 				ModelRanking: modelRankingService,
+				// Total Token Model is available to admins and API-key viewers.
+				ModelTokens: modelTokensService,
 				// Community ranking is disabled but code preserved
 				// Ranking:            rankingService,
 				// Provider Model GNN is a permanent fork feature
@@ -532,6 +550,13 @@ func (a *App) startReadyBackgroundTasks(ctx context.Context) {
 		a.startBackgroundTask(func() {
 			if err := a.LocalRanking.Run(ctx); err != nil {
 				logrus.Errorf("local ranking stopped: %v", err)
+			}
+		})
+	}
+	if a.ModelTokens != nil {
+		a.startBackgroundTask(func() {
+			if err := a.ModelTokens.Run(ctx); err != nil {
+				logrus.Errorf("model token aggregation stopped: %v", err)
 			}
 		})
 	}
