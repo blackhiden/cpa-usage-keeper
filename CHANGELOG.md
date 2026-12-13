@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Total Token Usage by Model never populated in production.** The
+  `modeltokens.Runner` was constructed by `buildReadyApp` but `installReadyApp`
+  never copied it onto the live `App`, so `startReadyBackgroundTasks` saw
+  `a.ModelTokens == nil` and silently skipped the rollup. The checkpoint stayed
+  at `0` and the `/models` card showed "Backfilling history" forever with no
+  data. `installReadyApp` now transfers `ModelTokens` with the other runners;
+  `TestAppWiredModelTokenRunnerCatchesUpExistingEvents` covers the startup
+  wiring end to end.
+
 - **Model token rollup observability and archive safety.** The
   `modeltokens.Runner` now logs its backfill progress to stdout: an Info line at
   startup, an Info line per tick while the cursor is behind `MAX(usage_events.id)`

@@ -100,6 +100,9 @@ func (a *App) Initialize(ctx context.Context) error {
 func (a *App) installReadyApp(ready *App) {
 	a.Poller, a.RedisIngest, a.RedisProcess = ready.Poller, ready.RedisIngest, ready.RedisProcess
 	a.CPAErrors, a.UsageAggregation, a.LocalRanking = ready.CPAErrors, ready.UsageAggregation, ready.LocalRanking
+	// ModelTokens 必须随其他 runner 一起移交；漏掉会让 startReadyBackgroundTasks 看到 nil
+	// 而静默跳过 rollup，checkpoint 永远停在 0。
+	a.ModelTokens = ready.ModelTokens
 	a.Ranking = ready.Ranking
 	a.PluginAPIKeys = ready.PluginAPIKeys
 	a.Maintenance = ready.Maintenance
