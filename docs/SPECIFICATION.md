@@ -184,6 +184,20 @@ keys that are synchronized from CPA itself.
   user — it names the key that genuinely leads each model across the whole
   instance, so a viewer who has never sent a request still sees the ranked models
   with the real leaders instead of an empty board or their own name.
+- **UC-9c — Total Token Usage by Model.** As an admin or API-key viewer, I open
+  `/models` and see a **Total Token Usage by Model** card below the model catalog
+  (admin: below Model Pricing Settings). It lists every model with the total
+  tokens CPA recorded for it, counted by the same model id even when requests
+  carry different provider prefixes (`openai/gpt-4o`, `openrouter/openai/gpt-4o`
+  and `gpt-4o` collapse into one `gpt-4o` row). I can filter by **Today**,
+  **Yesterday**, **Current week**, **Last week**, **Current month**,
+  **Last month**, and **All time**. The card reads a pre-aggregated rollup, so
+  switching periods never re-sums raw usage events; a background cronjob keeps
+  the rollup current and a first-run backfill is labelled on screen. The totals
+  are the **global** instance-wide totals for both roles — an API-key viewer sees
+  the same global total as the administrator, never a per-key slice — matching
+  the wide-scoped model ranking board, and the card never returns prompts,
+  bodies, headers, or credentials.
 - **UC-10 — Stay current.** As an admin, I see a notification when a newer
   release is available (hidden for dev builds).
 - **UC-11 — Data safety.** As an admin, daily backups and the 90-day →

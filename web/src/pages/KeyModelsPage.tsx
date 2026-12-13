@@ -4,6 +4,7 @@ import type { KeyViewerPath } from '@/features/key-viewer/navigation';
 import type { AuthSessionAPIKeySummary } from '@/lib/types';
 import { ModelCatalog, type ModelCatalogHandle } from '@/components/usage/models/ModelCatalog';
 import { useModelCatalogData } from '@/components/usage/models/useModelCatalogData';
+import { ModelTokenUsageSection } from '@/features/model-tokens/ModelTokenUsageSection';
 
 interface KeyModelsPageProps {
   rankingEnabled?: boolean;
@@ -29,6 +30,7 @@ export function KeyModelsPage({ apiKey, rankingEnabled, onNavigate, onAuthRequir
       onAuthRequired={onAuthRequired}
     >
       <ModelCatalog ref={catalogRef} catalog={catalog} enableTesting />
+      <ModelTokenUsageSection viewerScope />
     </KeyViewerShell>
   );
 }

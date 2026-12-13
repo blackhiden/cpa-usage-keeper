@@ -17,6 +17,8 @@ fresh default deployments use the path documented in `docs/CONFIGURATION.md`.
 | `usage_aggregation_checkpoints` | Optimistic-concurrency progress cursors for rollup pipelines. |
 | `model_ranking_period_stats` | Checkpointed model/provider/API-key contributions by day, ISO week, month, and five-minute peak bucket. The empty `scope_key` is the global admin population; an API group key scopes viewer rows. |
 | `model_ranking_aggregation_checkpoints` | Incremental model-ranking raw-event cursor. Rollup rows and cursor advance in one writer transaction. |
+| `model_token_period_stats` | Prefix-normalized per-model token totals by day, ISO week, month, and all time. Primary key `(period_kind, period_key, model_key)`. |
+| `model_token_aggregation_checkpoints` | Incremental Total Token Model raw-event cursor. Rollup rows and cursor advance in one writer transaction. |
 | `app_settings` | Typed application state, including ranking state. |
 
 ## Local ranking storage
@@ -64,6 +66,20 @@ bounded, resumable backfill entry point. It reports processed events, the last
 committed checkpoint and whether it is caught up; rerunning resumes from that
 cursor. The live single-writer usage runner performs the same incremental page
 work and shares the reader page when its cursor matches the existing rollups.
+
+## Total Token Model storage
+
+Migration `20261213_model_token_period_stats` creates
+`model_token_period_stats` and `model_token_aggregation_checkpoints`. Each
+retained usage event contributes one row per day, ISO week, month, and the
+single `all` period, keyed by the prefix-normalized model id
+(`NormalizeModelTokenKey` strips everything up to the last `/`). The dedicated
+`modeltokens.Runner` cronjob reads new events since its cursor in bounded pages
+and upserts the token and request increments in the same writer transaction that
+advances the cursor, so replaying a page after a failure cannot double count.
+The read path (`ListModelTokenPeriodStats`) is a single indexed lookup per
+period, so a page visit never re-sums raw events. The cursor is compared with
+`MAX(usage_events.id)` to label a first-run backfill on screen.
 
 ## Migration and operational rules
 

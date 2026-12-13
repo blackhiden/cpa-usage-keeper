@@ -21,6 +21,7 @@ import (
 	modelrankinghttpapi "cpa-usage-keeper/internal/modelranking/httpapi"
 	"cpa-usage-keeper/internal/modeltest"
 	modeltesthttpapi "cpa-usage-keeper/internal/modeltest/httpapi"
+	modeltokenshttpapi "cpa-usage-keeper/internal/modeltokens/httpapi"
 	"cpa-usage-keeper/internal/poller"
 	"cpa-usage-keeper/internal/quota"
 	rankinghttpapi "cpa-usage-keeper/internal/ranking/httpapi"
@@ -84,6 +85,8 @@ type OptionalProviders struct {
 	LocalRanking rankinghttpapi.LocalProvider
 	// Model Ranking (Phase 2.25 fork feature)
 	ModelRanking modelrankinghttpapi.ScopedProvider
+	// Total Token Model (fork feature)
+	ModelTokens modeltokenshttpapi.Provider
 	// Community ranking provider (disabled but preserved)
 	Ranking rankinghttpapi.Provider
 	// Models provider (upstream feature)
@@ -157,6 +160,8 @@ func NewRouter(
 	var localRankingProvider rankinghttpapi.LocalProvider
 	// Model Ranking (Phase 2.25 fork feature)
 	var modelRankingProvider modelrankinghttpapi.ScopedProvider
+	// Total Token Model (fork feature)
+	var modelTokensProvider modeltokenshttpapi.Provider
 	// Community ranking is disabled but preserved
 	var _ rankinghttpapi.Provider // rankingProvider - disabled but type preserved
 	// Provider Model GNN (permanent fork feature)
@@ -187,6 +192,8 @@ func NewRouter(
 		localRankingProvider = optionalProviders[0].LocalRanking
 		// Model Ranking is admin-only (Phase 2.25 fork feature)
 		modelRankingProvider = optionalProviders[0].ModelRanking
+		// Total Token Model is available to admins and API-key viewers
+		modelTokensProvider = optionalProviders[0].ModelTokens
 		// Community ranking is disabled but code preserved
 		// rankingProvider = optionalProviders[0].Ranking
 		// Provider Model GNN is a permanent fork feature
@@ -278,6 +285,9 @@ func NewRouter(
 	// admin-only because it aggregates usage across every API key, and the route
 	// is always mounted so an unconfigured provider returns 503.
 	modelrankinghttpapi.RegisterRoutes(adminProtected, modelRankingProvider)
+	// Total Token Model is a self-contained feature domain. The admin route
+	// aggregates usage across every API key; the viewer route is mounted below.
+	modeltokenshttpapi.RegisterRoutes(adminProtected, modelTokensProvider)
 	keyViewerProtected := apiV1.Group("")
 	keyViewerProtected.Use(authHandler.apiKeyViewerMiddleware())
 	keyViewerProtected.Use(authHandler.activeAPIKeyViewerMiddleware())
@@ -306,6 +316,12 @@ func NewRouter(
 			return modelrankinghttpapi.ViewerScope{}, false
 		}
 		return modelrankinghttpapi.ViewerScope{ScopeKey: scope}, true
+	})
+	// Total Token Model viewer route: instance-wide totals, gated by an
+	// authenticated API-key viewer session.
+	modeltokenshttpapi.RegisterKeyViewerRoutes(keyViewerProtected, modelTokensProvider, func(c *gin.Context) bool {
+		_, _, ok := activeAPIKeyViewerContext(c)
+		return ok
 	})
 
 	registerStaticRoutes(router, appGroup, staticFS, authConfig.FrameAncestorOrigins, basePath, nil)

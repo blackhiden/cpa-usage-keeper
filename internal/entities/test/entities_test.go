@@ -32,6 +32,8 @@ func TestAllIncludesCoreModels(t *testing.T) {
 		&LocalRankingPeriodStat{},
 		&ModelRankingPeriodStat{},
 		&ModelRankingAggregationCheckpoint{},
+		&ModelTokenPeriodStat{},
+		&ModelTokenAggregationCheckpoint{},
 		// Activity 统计必须随核心模型注册，确保全新数据库直接得到新表。
 		&UsageActivityStat{},
 		// Latency 小时/天数据共用一张聚合表。

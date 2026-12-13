@@ -24,6 +24,7 @@ import { CREDENTIAL_PAGES_REFRESH_INTERVAL_MS } from '@/components/usage/credent
 import { PricingSettings, type PricingSettingsHandle } from '@/components/usage/pricing/PricingSettings';
 import { ModelCatalog, type ModelCatalogHandle } from '@/components/usage/models/ModelCatalog';
 import { useModelCatalogData } from '@/components/usage/models/useModelCatalogData';
+import { ModelTokenUsageSection } from '@/features/model-tokens/ModelTokenUsageSection';
 import { AdminSettingsCard } from '@/components/usage/AdminSettingsCard';
 import { buildCredentialProviderSearch } from '@/components/usage/credentials/credentialProviderFilters';
 import { persistCredentialListContentMode, readCredentialListContentMode, type CredentialListContentMode } from '@/components/usage/credentials/credentialListPreferences';
@@ -2532,6 +2533,7 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
                 <ModelCatalog ref={modelCatalogRef} catalog={modelCatalog} enableTesting />
                 <PricingSettings ref={pricingSettingsRef} pricing={modelPricing} timezone={status?.timezone} onAuthRequired={onAuthRequired}
                   onRecalculationSettled={() => { void credentialsData.refreshAfterRecalculation() }} />
+                <ModelTokenUsageSection />
               </div>
             )}
 

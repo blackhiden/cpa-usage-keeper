@@ -20,6 +20,9 @@ func All() []any {
 		&LocalRankingPeriodStat{},
 		&ModelRankingPeriodStat{},
 		&ModelRankingAggregationCheckpoint{},
+		// Total Token Model rollup: normalized per-model token totals by period.
+		&ModelTokenPeriodStat{},
+		&ModelTokenAggregationCheckpoint{},
 		// Activity 统计必须随全新数据库直接创建。
 		&UsageActivityStat{},
 		// Latency hour/day 共用一张可合并聚合表。

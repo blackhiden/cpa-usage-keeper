@@ -4,6 +4,26 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Total Token Usage by Model on `/models`.** A new card lists every model with
+  the total tokens CPA recorded for it, counted by the same model id even when
+  requests carry different provider prefixes (`openai/gpt-4o`,
+  `openrouter/openai/gpt-4o` and `gpt-4o` collapse into one `gpt-4o` row). It
+  filters by Today, Yesterday, Current week, Last week, Current month, Last
+  month, and All time, and is available to both admins (below Model Pricing
+  Settings) and API-key viewers (below the model catalog). The card reads a
+  pre-aggregated rollup, so switching periods never re-sums raw usage events: a
+  dedicated five-minute cronjob (`internal/modeltokens.Runner`) reads new
+  `usage_events` since its cursor and accumulates day/week/month/all token totals
+  per normalized model in one writer transaction with the cursor. A first-run
+  backfill is labelled on screen. New tables `model_token_period_stats` and
+  `model_token_aggregation_checkpoints` (migration
+  `20261213_model_token_period_stats`); admin `GET /api/v1/model-tokens` and
+  viewer `GET /api/v1/key-model-tokens` routes; frontend
+  `web/src/features/model-tokens/`. Totals are the global instance-wide totals
+  for both roles: the viewer route serves the same global payload as the admin
+  route and applies no per-key scoping, so an API-key viewer sees the global
+  total, not their own key's total.
+
 - **Live Flow request sound.** A speaker toggle in the Live Flow header plays a
   notification sound for each incoming (`started`) request and a lower, shorter
   synthesized tone for `completed` events with `status >= 400`. The default
