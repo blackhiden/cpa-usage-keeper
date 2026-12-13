@@ -71,6 +71,10 @@ func (r *Runner) Run(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	logrus.WithFields(logrus.Fields{
+		"interval":  r.interval.String(),
+		"max_pages": r.maxPages,
+	}).Info("model token aggregation runner started")
 	r.runOnce(ctx)
 	ticker := time.NewTicker(r.interval)
 	defer ticker.Stop()
@@ -91,16 +95,60 @@ func (r *Runner) runOnce(ctx context.Context) {
 }
 
 // processOnce advances at most maxPages pages. It stops early when a page is
-// short, which means the cursor has caught up with ingestion.
+// short, which means the cursor has caught up with ingestion. Progress is
+// logged so operators can tell a running backfill from a stalled one.
 func (r *Runner) processOnce(ctx context.Context) error {
+	startCursor, err := repository.ModelTokenCheckpoint(ctx, r.db)
+	if err != nil {
+		return err
+	}
+	maxID, err := repository.ModelTokenMaxEventID(ctx, r.db)
+	if err != nil {
+		return err
+	}
+	if startCursor >= maxID {
+		logrus.WithFields(logrus.Fields{
+			"cursor":       startCursor,
+			"max_event_id": maxID,
+		}).Debug("model token aggregation already caught up")
+		return nil
+	}
+	logrus.WithFields(logrus.Fields{
+		"cursor":           startCursor,
+		"max_event_id":     maxID,
+		"remaining_events": maxID - startCursor,
+	}).Info("model token aggregation backfill in progress")
+
+	totalProcessed := 0
+	caughtUp := false
 	for page := 0; page < r.maxPages; page++ {
 		processed, caught, err := repository.AggregateModelTokenPage(ctx, r.db, r.now())
 		if err != nil {
 			return err
 		}
+		totalProcessed += processed
 		if caught || processed == 0 {
-			return nil
+			caughtUp = true
+			break
 		}
 	}
+	endCursor, err := repository.ModelTokenCheckpoint(ctx, r.db)
+	if err != nil {
+		return err
+	}
+	fields := logrus.Fields{
+		"cursor":           endCursor,
+		"processed_events": totalProcessed,
+	}
+	if caughtUp {
+		logrus.WithFields(fields).Info("model token aggregation caught up")
+		return nil
+	}
+	remaining := maxID - endCursor
+	if remaining < 0 {
+		remaining = 0
+	}
+	fields["remaining_events"] = remaining
+	logrus.WithFields(fields).Info("model token aggregation backfill progress")
 	return nil
 }

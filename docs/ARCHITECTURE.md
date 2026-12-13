@@ -194,6 +194,11 @@ Key invariants:
 - Daily maintenance at **04:30 local** moves `usage_events` older than **90
   local calendar days** into `usage_events_archive` (cold, permanent,
   reserved as the basis for future schema rebuilds; never queried by APIs).
+  Archiving is deferred while any derived rollup lags behind
+  `MAX(usage_events.id)`: the overview/activity/latency checkpoints, the
+  model-ranking and model-token checkpoints, and per-identity deltas must all
+  be caught up first, so raw events are never archived before the rollups
+  (including Total Token Model) have consumed them.
 - Inbox rows: kept for the current day on success, 7 days on failure.
 - `backup.DatabaseBackupRunner` snapshots the SQLite file (default: enabled,
   every 24h, 7-day retention) using a dedicated store on the writer pool.
@@ -461,7 +466,9 @@ Key invariants:
   A dedicated `modeltokens.Runner` cronjob (five-minute interval, bounded pages)
   reads new `usage_events` since its cursor and accumulates day/week/month/all
   token totals per normalized model in one writer transaction with the cursor,
-  so a page visit never re-sums raw events. `NormalizeModelTokenKey` strips any
+  so a page visit never re-sums raw events. The runner logs its backfill
+  progress to stdout (Info per tick while behind, Debug when caught up) so
+  operators can tell a running backfill from a stalled one. `NormalizeModelTokenKey` strips any
   provider prefix (`openai/gpt-4o` → `gpt-4o`). The totals are the global
   instance-wide totals for both roles: the viewer route serves the same global
   payload as the admin route and applies no per-key scoping, matching the

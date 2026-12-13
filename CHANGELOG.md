@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Model token rollup observability and archive safety.** The
+  `modeltokens.Runner` now logs its backfill progress to stdout: an Info line at
+  startup, an Info line per tick while the cursor is behind `MAX(usage_events.id)`
+  (with `cursor`, `max_event_id`, `remaining_events`), an Info line when it catches
+  up, and a Debug line when a tick finds nothing to do. The daily archive gate
+  (`usageEventAggregationsCaughtUp`) now also waits for the `model_tokens`
+  checkpoint, so raw events can no longer be archived before the Total Token Model
+  rollup has consumed them (previously only overview/activity/latency,
+  model_ranking and identity were checked). A missing `model_tokens` checkpoint row
+  is treated as "not enabled" and does not block archiving, matching the
+  `model_ranking` behavior; a lagging cursor defers archiving. The `model_ranking`
+  watermark check was also fixed to fall through to the identity check instead of
+  returning early when its row is missing.
+
 - **Total Token Usage by Model on `/models`.** A new card lists every model with
   the total tokens CPA recorded for it, counted by the same model id even when
   requests carry different provider prefixes (`openai/gpt-4o`,

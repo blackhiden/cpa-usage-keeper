@@ -79,7 +79,11 @@ and upserts the token and request increments in the same writer transaction that
 advances the cursor, so replaying a page after a failure cannot double count.
 The read path (`ListModelTokenPeriodStats`) is a single indexed lookup per
 period, so a page visit never re-sums raw events. The cursor is compared with
-`MAX(usage_events.id)` to label a first-run backfill on screen.
+`MAX(usage_events.id)` to label a first-run backfill on screen. The daily
+archive gate (`usageEventAggregationsCaughtUp`) also waits for the
+`model_tokens` checkpoint, so raw events are never archived before the rollup
+has consumed them; a missing checkpoint row is treated as "not enabled" and
+does not block archiving.
 
 ## Migration and operational rules
 

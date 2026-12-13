@@ -854,6 +854,62 @@ func TestCleanupStorageDefersUsageEventsUntilLatencyCatchUp(t *testing.T) {
 	}
 }
 
+func TestCleanupStorageDefersUsageEventsUntilModelTokenCatchUp(t *testing.T) {
+	// Overview、Activity、Latency、Model Ranking 均已追平，仅 model_tokens cursor 落后时，
+	// 归档必须让路，避免 Total Token Model 永久丢失历史事件。
+	db := openTestDatabase(t)
+	now := time.Date(2026, 6, 16, 9, 0, 0, 0, time.Local)
+
+	if _, _, err := repository.InsertUsageEvents(db, priceOverviewFixtureEvents(t, db, []entities.UsageEvent{
+		{EventKey: "model-token-aggregated-old", Model: "claude-sonnet", Timestamp: now.AddDate(0, 0, -92), TotalTokens: 1},
+		{EventKey: "model-token-pending-old", Model: "claude-sonnet", Timestamp: now.AddDate(0, 0, -91), TotalTokens: 2},
+	})); err != nil {
+		t.Fatalf("InsertUsageEvents returned error: %v", err)
+	}
+	if err := repository.AggregateUsageOverviewStats(context.Background(), db, now); err != nil {
+		t.Fatalf("aggregate overview before model token cleanup gate: %v", err)
+	}
+	if err := repository.AggregateUsageActivityStats(context.Background(), db, now); err != nil {
+		t.Fatalf("aggregate activity before model token cleanup gate: %v", err)
+	}
+	var events []entities.UsageEvent
+	if err := db.Order("id asc").Find(&events).Error; err != nil {
+		t.Fatalf("load usage events: %v", err)
+	}
+	if err := db.Create(&entities.UsageAggregationCheckpoint{
+		Name:                       entities.UsageAggregationCheckpointLatency,
+		LastAggregatedUsageEventID: events[1].ID,
+		CreatedAt:                  now,
+		UpdatedAt:                  now,
+	}).Error; err != nil {
+		t.Fatalf("seed caught-up latency checkpoint: %v", err)
+	}
+	if db.Migrator().HasTable(&entities.ModelRankingAggregationCheckpoint{}) {
+		if err := db.Create(&entities.ModelRankingAggregationCheckpoint{Name: "model_ranking", LastAggregatedUsageEventID: events[1].ID, CreatedAt: now, UpdatedAt: now}).Error; err != nil {
+			t.Fatalf("seed model ranking checkpoint: %v", err)
+		}
+	}
+	// model_tokens 只追平第一条事件，第二条仍可能需要进入 rollup。
+	if err := db.Create(&entities.ModelTokenAggregationCheckpoint{Name: "model_tokens", LastAggregatedUsageEventID: events[0].ID, CreatedAt: now, UpdatedAt: now}).Error; err != nil {
+		t.Fatalf("seed lagging model token checkpoint: %v", err)
+	}
+
+	result, err := repository.CleanupStorage(db, now, 0)
+	if err != nil {
+		t.Fatalf("CleanupStorage returned error: %v", err)
+	}
+	if result.UsageEventsArchived != 0 {
+		t.Fatalf("expected lagging model token aggregation to retain raw events, got %+v", result)
+	}
+	var remainingCount int64
+	if err := db.Model(&entities.UsageEvent{}).Count(&remainingCount).Error; err != nil {
+		t.Fatalf("count remaining usage events: %v", err)
+	}
+	if remainingCount != 2 {
+		t.Fatalf("expected both model token events to remain, got %d", remainingCount)
+	}
+}
+
 func TestCleanupStorageDefersUsageEventsUntilIdentityCatchUp(t *testing.T) {
 	// 准备：全局 rollup 已追平，但现有 identity 仍落后一条已过保留线的事件。
 	db := openTestDatabase(t)
