@@ -87,6 +87,7 @@ damaged. `Legacy` exists only to resolve older prose references.
 | `PF-10` | §9 | Model Ranking on `/ranking` | Permanent | `internal/modelranking`, `internal/repository`, `web/src/features/model-ranking` | `SPECIFICATION.md` UC-9a/9b | §5.10 |
 | `PF-11` | §10 | Model Ranking Top Spender Column | Permanent | `internal/modelranking`, `internal/repository/model_ranking_rollup.go`, `web/src/features/model-ranking` | `SPECIFICATION.md` §6.6 | §5.11 |
 | `PF-12` | new in this revision | API Key Viewer Tab Routing | Permanent | `web/src/App.tsx`, `web/src/features/key-viewer`, `web/src/pages` | `SPECIFICATION.md` UC-13/15/16 | §5.12 |
+| `PF-13` | new in this revision | Total Token Usage by Model | Permanent | `internal/modeltokens`, `internal/repository/model_token_rollup.go`, `web/src/features/model-tokens` | `SPECIFICATION.md` UC-9c | §5.13 |
 
 ---
 
@@ -127,7 +128,7 @@ Verification:
 
 Rules for record edits:
 
-- **Append-only IDs.** `PF-13` is next; `PF-07` never becomes something else.
+- **Append-only IDs.** `PF-14` is next; `PF-07` never becomes something else.
 - **No silent weakening.** Changing an invariant is a §1 decision, even if the
   code still compiles.
 - **No path-only protection.** A file existing is not enough; name the mount
@@ -591,6 +592,76 @@ removed, renamed, hidden, or replaced.
   §7, `AGENTS.md` §3, `CHANGELOG.md`, `session.md`.
 - **Verification:** §5.12; `npm --prefix ./web run test -- src/test/App.test.tsx`.
 
+### PF-13 — Total Token Usage by Model
+
+**Status:** Permanent
+**Legacy:** new in this revision
+**Introduced:** 2026-12-13 (`feat(modeltokens): add total token usage by model`);
+alias grouping + rebuild 2026-12-14
+
+**Protected contract:** The `/models` page keeps the **Total Token Usage by
+Model** card on both the admin tab (below Model Pricing Settings) and the
+API-key viewer page (below the model catalog). It lists per-model token totals
+for seven periods (Today, Yesterday, Current week, Last week, Current month,
+Last month, All time), grouped by the **model alias** when an event carries one
+and by the prefix-normalized model name otherwise, served from a pre-aggregated
+rollup. The card, the rollup runner, the admin/viewer routes, and the alias
+grouping must not be removed, renamed, hidden, or replaced.
+
+- **Backend domain:** `internal/modeltokens/` (`period.go`, `service.go`,
+  `runner.go`, `cache.go`) + `internal/modeltokens/httpapi/routes.go`
+- **Rollup:** `internal/repository/model_token_rollup.go` (`ModelTokenKey`,
+  `NormalizeModelTokenKey`, `AggregateModelTokenPage`,
+  `ListModelTokenPeriodStats`), `internal/entities/model_token_period_stat.go`
+- **Schema:** migrations `20261213_model_token_period_stats` (tables
+  `model_token_period_stats`, `model_token_aggregation_checkpoints`) and
+  `20261214_model_token_alias_key` (clears the derived rollup and resets the
+  cursor so an existing database rebuilds under the alias key)
+- **Frontend:** `web/src/features/model-tokens/` (`ModelTokenUsageSection.tsx`,
+  `types.ts`, `period.ts`, API client, hook, styles)
+- **Routes:** admin `GET /api/v1/model-tokens?period=<value>`, viewer
+  `GET /api/v1/key-model-tokens?period=<value>`; `400
+  invalid_model_token_selection`
+- **Integration points:**
+  - `internal/app/app.go`: `modeltokens.NewService`, `modeltokens.NewRunner`,
+    `ModelTokens: modelTokensRunner` in `buildReadyApp`
+  - `internal/app/startup_pipeline.go`: `installReadyApp` must transfer
+    `a.ModelTokens = ready.ModelTokens`; without it `startReadyBackgroundTasks`
+    sees `nil` and the rollup never runs (the 2026-12-14 production bug)
+  - `internal/api/router.go`: `OptionalProviders.ModelTokens`,
+    `modeltokenshttpapi.RegisterRoutes(adminProtected, ...)`,
+    `modeltokenshttpapi.RegisterKeyViewerRoutes(keyViewerProtected, ...)`
+  - `internal/repository/db.go`: `usageEventAggregationsCaughtUp` waits for the
+    `model_tokens` checkpoint before archiving raw events
+  - `web/src/pages/UsagePage.tsx`: `<ModelTokenUsageSection />` below
+    `PricingSettings`; `web/src/pages/KeyModelsPage.tsx`:
+    `<ModelTokenUsageSection viewerScope />` below `ModelCatalog`
+  - i18n keys: `model_tokens.*` (en/zh/zh-TW)
+- **Invariants:**
+  - Grouping key is the trimmed `model_alias` when present, else the
+    prefix-normalized model name (`ModelTokenKey`); several real names sharing
+    one alias collapse into one row, matching the model ranking and Live Flow
+    contract.
+  - Totals are the **global** instance-wide totals for both roles; the viewer
+    route serves the same payload and applies no per-key scoping.
+  - The read path is one indexed lookup per period with a 30-second cache; a
+    page visit never re-sums raw events.
+  - Rollup rows and the cursor advance in one writer transaction, so replay
+    cannot double count.
+  - The runner must be started by the startup pipeline; the daily archive gate
+    must wait for the `model_tokens` checkpoint (a lagging cursor defers
+    archiving; a missing row is treated as not enabled).
+  - The rollup reads only `usage_events`, never `usage_events_archive`.
+  - Metadata only: model names/aliases, token totals, request counts — no
+    prompts, bodies, headers, or credentials.
+- **Documentation:** `SPECIFICATION.md` UC-9c, `ARCHITECTURE.md` §5/§7,
+  `SCHEMA.md`, `CODE_GRAPH.md`, `CHANGELOG.md`, `session.md`, `AGENTS.md` §3.
+- **Verification:** §5.13; `go test ./internal/modeltokens/... -count=1`,
+  `go test ./internal/repository/test -run 'TestModelToken|TestNormalizeModelTokenKey' -count=1`,
+  `go test ./internal/repository/migration/test -run 'TestModelTokenAliasKey' -count=1`,
+  `go test ./internal/app/test -run 'TestAppWiredModelTokenRunner' -count=1`,
+  `npm --prefix ./web run test -- src/features/model-tokens src/i18n/test/modelTokenTranslations.test.ts`.
+
 ---
 
 ## 5. Merge gate (single source of truth)
@@ -742,6 +813,27 @@ need_grep web/src/features/key-viewer/navigation.ts "'/key-live-flow'"
 need_grep web/src/features/key-viewer/navigation.ts "'/models'"
 need_grep web/src/test/App.test.tsx 'instead of falling back to Overview'
 
+# PF-13 — Total Token Usage by Model
+need_dir internal/modeltokens; need_dir internal/modeltokens/httpapi
+need_file internal/repository/model_token_rollup.go
+need_file internal/entities/model_token_period_stat.go
+need_file internal/repository/migration/20261213_model_token_period_stats.go
+need_file internal/repository/migration/20261214_model_token_alias_key.go
+need_file web/src/features/model-tokens/ModelTokenUsageSection.tsx
+need_grep internal/app/app.go 'modeltokens.NewRunner'
+need_grep internal/app/app.go 'ModelTokens:'
+# The startup pipeline must transfer the runner or it never starts.
+need_grep internal/app/startup_pipeline.go 'a.ModelTokens = ready.ModelTokens'
+need_grep internal/api/router.go 'modeltokenshttpapi.RegisterRoutes'
+need_grep internal/api/router.go 'modeltokenshttpapi.RegisterKeyViewerRoutes'
+# Alias-first grouping and the archive gate must survive.
+need_grep internal/repository/model_token_rollup.go 'func ModelTokenKey'
+need_grep internal/repository/model_token_rollup.go 'model_alias'
+need_grep internal/repository/db.go 'ModelTokenAggregationCheckpoint'
+need_grep web/src/pages/UsagePage.tsx 'ModelTokenUsageSection'
+need_grep web/src/pages/KeyModelsPage.tsx 'ModelTokenUsageSection'
+need_grep web/src/i18n/index.ts 'model_tokens: {'
+
 if [ "$fail" -ne 0 ]; then echo 'MERGE GATE FAILED'; exit 1; fi
 echo 'MERGE GATE PASSED'
 ```
@@ -757,7 +849,11 @@ go test ./internal/ranking/... -race -count=1
 go test ./internal/liveflow/... ./internal/repository/test -run 'TestListLiveFlowModels|TestListModelRankingSpenders' -count=1
 go test ./internal/modelranking/... ./internal/repository/... -count=1
 go test ./internal/telegram/... ./internal/adminsettings/... ./internal/modeltest/... -count=1
-npm --prefix ./web run test -- src/features/model-ranking src/features/live-flow src/features/usage src/pages/test/KeyRankingPage.test.tsx src/pages/test/UsagePageProviderNavigation.test.tsx src/i18n/test/modelRankingTranslations.test.ts
+go test ./internal/modeltokens/... -count=1
+go test ./internal/repository/test -run 'TestModelToken|TestNormalizeModelTokenKey' -count=1
+go test ./internal/repository/migration/test -run 'TestModelTokenAliasKey' -count=1
+go test ./internal/app/test -run 'TestAppWiredModelTokenRunner' -count=1
+npm --prefix ./web run test -- src/features/model-ranking src/features/live-flow src/features/usage src/features/model-tokens src/pages/test/KeyRankingPage.test.tsx src/pages/test/UsagePageProviderNavigation.test.tsx src/i18n/test/modelRankingTranslations.test.ts src/i18n/test/modelTokenTranslations.test.ts
 make verify
 ```
 
@@ -776,7 +872,8 @@ make verify
 
 - Preserve every protected domain (`internal/gnn/`, `web/src/features/model-gnn/`,
   `internal/liveflow/`, `web/src/features/live-flow/`, `internal/modelranking/`,
-  `web/src/features/model-ranking/`, `internal/telegram/`, etc.).
+  `web/src/features/model-ranking/`, `internal/modeltokens/`,
+  `web/src/features/model-tokens/`, `internal/telegram/`, etc.).
 - Maintain integration points in `internal/app/app.go` and `internal/api/router.go`.
 - Keep fork markers (`FORK-ONLY`, `data-model-ranking-top-spender`) and protection
   tests.
@@ -829,6 +926,13 @@ Stop and request maintainer confirmation. Do not guess, do not choose “ours”
 
 ## 8. Revision history
 
+- **2026-12-14 — Total Token Usage by Model (`PF-13`).** Added the protected
+  record for the `/models` per-model token card: alias-first grouping
+  (`ModelTokenKey`), the pre-aggregated rollup and its runner, the admin/viewer
+  routes, the startup-pipeline transfer that actually starts the runner, and the
+  archive gate that waits for the `model_tokens` checkpoint. Migration
+  `20261214_model_token_alias_key` rebuilds existing totals under the alias key.
+  Added the §5.13 gate and targeted tests.
 - **2026-12-08 — Live Flow fullscreen canvas (`PF-04`).** Added fullscreen
   control requirements for both `/live-flow` and `/key-live-flow`: only the
   diagram viewport expands, its exit button remains inside the fullscreen
