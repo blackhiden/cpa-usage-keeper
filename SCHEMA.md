@@ -72,8 +72,14 @@ work and shares the reader page when its cursor matches the existing rollups.
 Migration `20261213_model_token_period_stats` creates
 `model_token_period_stats` and `model_token_aggregation_checkpoints`. Each
 retained usage event contributes one row per day, ISO week, month, and the
-single `all` period, keyed by the prefix-normalized model id
-(`NormalizeModelTokenKey` strips everything up to the last `/`). The dedicated
+single `all` period, keyed by the trimmed model alias when present, otherwise
+the prefix-normalized model name (`ModelTokenKey`; `NormalizeModelTokenKey`
+strips everything up to the last `/`). Several real model names that share one
+alias collapse into a single row, matching the model ranking and Live Flow
+grouping contract. Migration `20261214_model_token_alias_key` switches an
+existing database from the name key to the alias key: it clears the derived
+`model_token_period_stats` rows and resets the `model_tokens` cursor to `0`, so
+the runner rebuilds the rollup from `usage_events`. The dedicated
 `modeltokens.Runner` cronjob reads new events since its cursor in bounded pages
 and upserts the token and request increments in the same writer transaction that
 advances the cursor, so replaying a page after a failure cannot double count.

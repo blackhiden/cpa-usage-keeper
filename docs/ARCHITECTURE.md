@@ -468,8 +468,13 @@ Key invariants:
   token totals per normalized model in one writer transaction with the cursor,
   so a page visit never re-sums raw events. The runner logs its backfill
   progress to stdout (Info per tick while behind, Debug when caught up) so
-  operators can tell a running backfill from a stalled one. `NormalizeModelTokenKey` strips any
-  provider prefix (`openai/gpt-4o` → `gpt-4o`). The totals are the global
+  operators can tell a running backfill from a stalled one. Rows are keyed by
+  the trimmed model alias when present, otherwise the prefix-normalized model
+  name (`ModelTokenKey`; `NormalizeModelTokenKey` strips any provider prefix,
+  `openai/gpt-4o` → `gpt-4o`), so several real names sharing one alias collapse
+  into a single row like the model ranking and Live Flow boards. Migration
+  `20261214_model_token_alias_key` clears the derived rollup and resets the
+  cursor so an existing database rebuilds under the alias key. The totals are the global
   instance-wide totals for both roles: the viewer route serves the same global
   payload as the admin route and applies no per-key scoping, matching the
   wide-scoped model ranking board. The frontend

@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Total Token Usage by Model groups by model alias.** The rollup key is now
+  the trimmed `model_alias` when an event carries one, falling back to the
+  prefix-normalized model name (`ModelTokenKey`). Several real model names that
+  share one alias (`deepseek-v4.1-flash-1017-free`, `DeepSeek-V4.1-Flash`,
+  `deepseek-v4.1-flash`, `deepseek-v4.1-flash-free`) now collapse into a single
+  row named by that alias, matching the model ranking and Live Flow grouping
+  contract. Migration `20261214_model_token_alias_key` recalculates existing
+  totals: it clears the derived `model_token_period_stats` rows and resets the
+  `model_tokens` cursor to `0`, so the runner rebuilds the rollup from
+  `usage_events` under the new key (the card shows "Backfilling history" until
+  the rebuild catches up).
+
 - **Total Token Usage by Model never populated in production.** The
   `modeltokens.Runner` was constructed by `buildReadyApp` but `installReadyApp`
   never copied it onto the live `App`, so `startReadyBackgroundTasks` saw

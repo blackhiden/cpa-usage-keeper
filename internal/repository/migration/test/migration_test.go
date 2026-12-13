@@ -108,6 +108,7 @@ func TestOrderedMigrationsPreservesExecutionOrder(t *testing.T) {
 		"20261210_usage_identity_subscription_billing",
 		"20261211_subscription_quota_fields",
 		"20261213_model_token_period_stats",
+		"20261214_model_token_alias_key",
 	}
 	assertStringSlicesEqual(t, want, got)
 }
