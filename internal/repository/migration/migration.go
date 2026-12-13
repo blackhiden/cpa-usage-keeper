@@ -119,6 +119,8 @@ const (
 	migrationSubscriptionQuotaFields             = "20261211_subscription_quota_fields"
 	// migrationModelTokenPeriodStats 创建按模型归一化后的周期 Token 汇总表与增量水位。
 	migrationModelTokenPeriodStats = "20261213_model_token_period_stats"
+	// migrationModelTokenAliasKey 把汇总键从模型名切换为别名，清空派生汇总并归零水位后重建。
+	migrationModelTokenAliasKey = "20261214_model_token_alias_key"
 )
 
 type schemaMigration struct {
@@ -346,6 +348,8 @@ func orderedMigrations() []databaseMigration {
 		{version: migrationAddUsageIdentitySubscriptionBilling, run: addUsageIdentitySubscriptionBillingMigration},
 		{version: migrationSubscriptionQuotaFields, run: addSubscriptionQuotaFieldsMigration},
 		{version: migrationModelTokenPeriodStats, run: modelTokenPeriodStatsMigration},
+		// 派生汇总按新别名键重建；清空与水位归零必须和版本标记同事务提交。
+		{version: migrationModelTokenAliasKey, run: modelTokenAliasKeyMigration},
 	}
 }
 

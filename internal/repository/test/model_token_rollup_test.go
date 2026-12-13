@@ -43,6 +43,61 @@ func TestNormalizeModelTokenKey(t *testing.T) {
 	}
 }
 
+func TestModelTokenKeyPrefersAlias(t *testing.T) {
+	alias := "DeepSeek V4.1 Flash"
+	blank := "   "
+	cases := []struct {
+		model string
+		alias *string
+		want  string
+	}{
+		{"deepseek-v4.1-flash-1017-free", &alias, "DeepSeek V4.1 Flash"},
+		{"DeepSeek-V4.1-Flash", &alias, "DeepSeek V4.1 Flash"},
+		{"openai/gpt-4o", nil, "gpt-4o"},
+		{"openai/gpt-4o", &blank, "gpt-4o"},
+	}
+	for _, tc := range cases {
+		if got := repository.ModelTokenKey(tc.model, tc.alias); got != tc.want {
+			t.Fatalf("ModelTokenKey(%q, %v) = %q, want %q", tc.model, tc.alias, got, tc.want)
+		}
+	}
+}
+
+func TestModelTokenRollupGroupsByAlias(t *testing.T) {
+	db := openModelTokenRollupDB(t)
+	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.Local)
+	alias := "DeepSeek V4.1 Flash"
+	for i, event := range []entities.UsageEvent{
+		{EventKey: "alias-a", Model: "deepseek-v4.1-flash-1017-free", ModelAlias: &alias, Timestamp: now, TotalTokens: 100},
+		{EventKey: "alias-b", Model: "DeepSeek-V4.1-Flash", ModelAlias: &alias, Timestamp: now.Add(time.Minute), TotalTokens: 50},
+		{EventKey: "alias-c", Model: "deepseek-v4.1-flash", ModelAlias: &alias, Timestamp: now.Add(2 * time.Minute), TotalTokens: 25},
+		{EventKey: "alias-d", Model: "deepseek-v4.1-flash-free", ModelAlias: &alias, Timestamp: now.Add(3 * time.Minute), TotalTokens: 5},
+		{EventKey: "no-alias", Model: "openai/gpt-4o", Timestamp: now.Add(4 * time.Minute), TotalTokens: 10},
+	} {
+		event.ID = int64(i + 1)
+		if err := db.Create(&event).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, caught, err := repository.AggregateModelTokenPage(context.Background(), db, now); err != nil || !caught {
+		t.Fatalf("aggregate: caught=%v err=%v", caught, err)
+	}
+	day, err := repository.ListModelTokenPeriodStats(context.Background(), db, "day", "2026-11-19")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(day) != 2 {
+		t.Fatalf("day rows=%+v", day)
+	}
+	// Ordered by total tokens descending: the shared alias (180) then gpt-4o (10).
+	if day[0].ModelKey != alias || day[0].TotalTokens != 180 || day[0].RequestCount != 4 {
+		t.Fatalf("day[0]=%+v", day[0])
+	}
+	if day[1].ModelKey != "gpt-4o" || day[1].TotalTokens != 10 || day[1].RequestCount != 1 {
+		t.Fatalf("day[1]=%+v", day[1])
+	}
+}
+
 func TestModelTokenRollupMergesPrefixesAndIsReplaySafe(t *testing.T) {
 	db := openModelTokenRollupDB(t)
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.Local)

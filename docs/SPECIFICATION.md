@@ -187,9 +187,14 @@ keys that are synchronized from CPA itself.
 - **UC-9c — Total Token Usage by Model.** As an admin or API-key viewer, I open
   `/models` and see a **Total Token Usage by Model** card below the model catalog
   (admin: below Model Pricing Settings). It lists every model with the total
-  tokens CPA recorded for it, counted by the same model id even when requests
-  carry different provider prefixes (`openai/gpt-4o`, `openrouter/openai/gpt-4o`
-  and `gpt-4o` collapse into one `gpt-4o` row). I can filter by **Today**,
+  tokens CPA recorded for it, grouped by the **model alias** when the event
+  carries one: several real model names that share one alias
+  (`deepseek-v4.1-flash-1017-free`, `DeepSeek-V4.1-Flash`,
+  `deepseek-v4.1-flash`, `deepseek-v4.1-flash-free`) collapse into one row named
+  by that alias. Events without an alias fall back to the prefix-normalized
+  model name (`openai/gpt-4o`, `openrouter/openai/gpt-4o` and `gpt-4o` collapse
+  into one `gpt-4o` row), matching the model ranking and Live Flow grouping
+  contract. I can filter by **Today**,
   **Yesterday**, **Current week**, **Last week**, **Current month**,
   **Last month**, and **All time**. The card reads a pre-aggregated rollup, so
   switching periods never re-sums raw usage events; a background cronjob keeps

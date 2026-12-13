@@ -20,7 +20,7 @@ const (
 	modelTokenCheckpointName   = "model_tokens"
 )
 
-const modelTokenEventProjectionColumns = "id, model, timestamp, total_tokens"
+const modelTokenEventProjectionColumns = "id, model, model_alias, timestamp, total_tokens"
 
 // NormalizeModelTokenKey strips any provider prefix so the same model id counts
 // once: openai/gpt-4o, openrouter/openai/gpt-4o and gpt-4o all become gpt-4o.
@@ -30,6 +30,19 @@ func NormalizeModelTokenKey(model string) string {
 		trimmed = strings.TrimSpace(trimmed[index+1:])
 	}
 	return trimmed
+}
+
+// ModelTokenKey returns the rollup key for one event: the trimmed model alias
+// when present, otherwise the prefix-normalized model name. Several real model
+// names that share one alias collapse into a single row, matching the model
+// ranking and Live Flow grouping contract.
+func ModelTokenKey(model string, alias *string) string {
+	if alias != nil {
+		if trimmed := strings.TrimSpace(*alias); trimmed != "" {
+			return trimmed
+		}
+	}
+	return NormalizeModelTokenKey(model)
 }
 
 func EnsureModelTokenCheckpoint(ctx context.Context, db *gorm.DB, now time.Time) error {
@@ -155,7 +168,7 @@ func buildModelTokenRollupRows(events []entities.UsageEvent, now time.Time) []en
 	}
 	values := make(map[rollupKey]*entities.ModelTokenPeriodStat)
 	for _, event := range events {
-		model := NormalizeModelTokenKey(event.Model)
+		model := ModelTokenKey(event.Model, event.ModelAlias)
 		if model == "" {
 			continue
 		}
