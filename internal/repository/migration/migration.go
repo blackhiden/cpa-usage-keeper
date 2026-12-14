@@ -121,6 +121,7 @@ const (
 	migrationModelTokenPeriodStats = "20261213_model_token_period_stats"
 	// migrationModelTokenAliasKey 把汇总键从模型名切换为别名，清空派生汇总并归零水位后重建。
 	migrationModelTokenAliasKey = "20261214_model_token_alias_key"
+	migrationQuotaPluginID                       = "20261212_quota_plugin_id"
 )
 
 type schemaMigration struct {
@@ -350,6 +351,7 @@ func orderedMigrations() []databaseMigration {
 		{version: migrationModelTokenPeriodStats, run: modelTokenPeriodStatsMigration},
 		// 派生汇总按新别名键重建；清空与水位归零必须和版本标记同事务提交。
 		{version: migrationModelTokenAliasKey, run: modelTokenAliasKeyMigration},
+		{version: migrationQuotaPluginID, run: addQuotaPluginIDMigration},
 	}
 }
 
