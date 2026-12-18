@@ -186,10 +186,12 @@ session.md               Cross-session working notes
 
 ### Prerequisites
 
-- Go 1.26+
-- Node.js 24+
+- Go 1.26.11+
+- Node.js 24.23.0+
 - npm
 - A running [CLIProxyAPI (CPA)](https://github.com/router-for-me/CLIProxyAPI) instance
+
+If you use nvm, run `nvm install` and `nvm use` in the repository root to select the latest Node.js 24.x release.
 
 ### Run Locally
 
