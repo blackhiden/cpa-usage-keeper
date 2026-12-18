@@ -4,6 +4,27 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Synchronized `upstream/main` at `fc2ebd78` into `dev`.** Merge commit
+  `3d2c62ae` incorporated 80 upstream commits: community model insights on the
+  ranking page (#785), quota cycle plan overrides and 90-day quota history
+  (#782), request sessions grouped by root session with client icons (#781),
+  credential detail original-account display (#784), and the related ranking,
+  quota, and request-event fixes. All protected `PF-xx` features were preserved
+  (GNN, full request logs, local ranking, Live Flow, viewer enhancements,
+  provider grouping, key-name priority, model test, Telegram, model ranking,
+  Top Spender, viewer routing, Total Token Usage by Model). Conflict resolution
+  kept the fork's `internal/ranking` package (upstream's `internal/api/ranking.go`,
+  `internal/ranking/public.go`, `internal/ranking/test/public_test.go`,
+  `internal/api/test/ranking_test.go`, and
+  `web/src/components/usage/ranking/test/RankingSection.test.tsx` stay deleted;
+  `internal/ranking/client.go` stays the fork's), kept the fork's provider block
+  in `internal/repository/usage_identities.go` while accepting upstream's moved
+  subscription helpers, combined the demo transport handlers, `web/src/lib/api.ts`
+  imports, `UsagePage.tsx` refresh dependencies, and README prerequisites. The
+  `MERGE-PRESERVATION.md` §5 gate passed, targeted suites passed, and
+  `make verify` passed (Go tests, 2714 frontend tests passed / 2 skipped, lint,
+  typecheck, and the production build).
+
 - **Total Token Usage by Model groups by model alias.** The rollup key is now
   the trimmed `model_alias` when an event carries one, falling back to the
   prefix-normalized model name (`ModelTokenKey`). Several real model names that
