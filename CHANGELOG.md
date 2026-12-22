@@ -4,6 +4,26 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Synchronized `upstream/main` at `6bb43393` into `dev`.** Merge commit
+  `b66a8816` incorporated two upstream PRs: the Analysis usage distribution tab
+  now remembers the selected dimension across page visits and a model-only
+  viewer visit (#786), and usage session membership accepts a session recorded
+  under several parents of the same root while still rejecting conflicting
+  roots (#789). All protected `PF-xx` features were preserved (GNN, full request
+  logs, local ranking, Live Flow, viewer enhancements, provider grouping,
+  key-name priority, model test, Telegram, model ranking, Top Spender, viewer
+  routing, Total Token Usage by Model). No conflicts occurred: upstream touched
+  only `internal/repository/usage_sessions_members.go`,
+  `web/src/components/usage/analysis/AnalysisPanel.tsx`, and their tests, none
+  of which the fork had modified since `fc2ebd78`. The `MERGE-PRESERVATION.md`
+  §5 gate passed, targeted suites passed, and `make verify` passed (Go tests,
+  298 frontend test files with 2717 passed / 2 skipped, lint, typecheck, and the
+  production build). The legacy pricing startup fixtures (`internal/app/test`)
+  now seed the `old-usage` event on the day before the run instead of the fixed
+  `2026-09-23`, because that date had drifted to exactly 90 days back and was
+  rejected by the custom day range limit (pre-existing date-dependent test,
+  unrelated to the merge).
+
 - **Synchronized `upstream/main` at `fc2ebd78` into `dev`.** Merge commit
   `3d2c62ae` incorporated 80 upstream commits: community model insights on the
   ranking page (#785), quota cycle plan overrides and 90-day quota history
