@@ -54,7 +54,6 @@ import {
   useRecentActivityWindow,
   useUsageActivityData,
   useOverviewRealtimeData,
-  useSparklines,
   useCredentialsTabData,
   type CredentialDetailSelection,
 } from '@/components/usage';
@@ -68,7 +67,6 @@ import {
 import { RequestEventsImportModal } from '@/components/usage/RequestEventsImportModal';
 import { clampCustomRangeToCurrentBounds, clampStoredUsageRangeStateToCurrentBounds, parseLegacyCustomRange, parseStoredUsageRangeState, resolveUsageRangeRecoveryTimeZone, serializeUsageRangeState, type StoredUsageRangeState } from '@/utils/usage/customRange';
 import { buildUsageRangeQuery } from '@/utils/usage/rangeQuery';
-import { getDailyAverageCardUsage, isDailyAverageRange } from '@/utils/usage/overview';
 import type { Theme } from '@/types';
 import { BrandLink } from '@/components/BrandLink';
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
@@ -820,6 +818,7 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
   const {
     usage,
     currentUsage: currentOverviewUsage,
+    lastRefreshedAt,
     loading,
     error,
     loadUsage
@@ -960,6 +959,7 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
   const eventsFilterOptionsRequestControllerRef = useRef<AbortController | null>(null);
   const requestLogControllerRef = useRef<AbortController | null>(null);
   const [manualRefreshLoading, setManualRefreshLoading] = useState(false);
+  const [overviewChartRefresh, markOverviewLoaded] = useChartRefresh();
   const [comparisonChartRefresh, markComparisonsLoaded] = useChartRefresh();
   const [realtimeChartRefresh, setRealtimeChartRefresh] = useState<ChartRefreshSignal>();
   const [pageVisible, setPageVisible] = useState(isUsagePageVisible);
@@ -1785,8 +1785,8 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
       await Promise.all([loadAuthSessions(), loadApiKeySettings()]);
       return;
     }
-    await Promise.all([loadUsage(), loadActivity(), loadComparisons({ onLoaded: markComparisonsLoaded })]);
-  }, [activeTab, apiKeyFilterReady, eventsView, refreshSessions, credentialSectionVisibility.enabled, loadActivity, loadAnalysis, loadApiKeySettings, loadAuthSessions, loadComparisons, loadEventFilterOptions, loadEvents, loadRealtime, loadSubscriptionQuotas, loadUsage, refreshCredentialDetail, refreshCredentials, refreshRanking, markComparisonsLoaded]);
+    await Promise.all([loadUsage(markOverviewLoaded), loadActivity(), loadComparisons({ onLoaded: markComparisonsLoaded })]);
+  }, [activeTab, apiKeyFilterReady, eventsView, refreshSessions, credentialSectionVisibility.enabled, loadActivity, loadAnalysis, loadApiKeySettings, loadAuthSessions, loadComparisons, loadEventFilterOptions, loadEvents, loadRealtime, loadSubscriptionQuotas, loadUsage, refreshCredentialDetail, refreshCredentials, refreshRanking, markOverviewLoaded, markComparisonsLoaded]);
 
   const refreshActiveTab = useCallback(async () => {
     if (!apiKeyFilterReady && shouldShowApiKeyFilter(activeTab)) return;
@@ -2007,14 +2007,6 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
   const showApiKeyFilter = shouldShowApiKeyFilter(activeTab);
   // Community ranking disabled - no scope control needed
   const showRankingScopeControl = false;
-  const {
-    requestsSparkline,
-    tokensSparkline,
-    rpmSparkline,
-    tpmSparkline,
-    cacheReadRateSparkline,
-    costSparkline
-  } = useSparklines({ usage, loading });
 
   const [overviewLoadStarted, setOverviewLoadStarted] = useState(false);
   if (loading && !overviewLoadStarted) {
@@ -2079,14 +2071,6 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
   );
   // /ai-provider renders the protected ProviderSummarySection (PF-06), which has
   // no first-reveal consumer, so no ai-provider reveal gate is registered here.
-  const reserveDailyAverageCard = isDailyAverageRange({
-    range: timeRange,
-    customUnit: customRange?.unit,
-    customStart: customRange?.start,
-    customEnd: customRange?.end,
-  });
-  const dailyAverageCardUsage = getDailyAverageCardUsage(currentOverviewUsage, usage, reserveDailyAverageCard, loading);
-
   const pageHeader = isEmbeddedInCPAMC ? (
     <header className={styles.topBar}>
       <div className={styles.brandBlock}>
@@ -2323,20 +2307,13 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
             {activeTab === 'overview' && (
               <>
                 <StatCards
-                  usage={usage}
-                  loading={overviewDisplayLoading}
-                  dailyAverageUsage={dailyAverageCardUsage}
-                  reserveDailyAverage={reserveDailyAverageCard}
+                  usage={apiKeyFilterReady ? currentOverviewUsage : null}
+                  range={usageRangeQuery}
+                  receivedAt={lastRefreshedAt}
+                  loading={overviewPending || (!currentOverviewUsage && !error)}
                   enterReady={overviewEnterReady}
                   firstReveal={overviewFirstReveal}
-                  sparklines={{
-                    requests: requestsSparkline,
-                    tokens: tokensSparkline,
-                    rpm: rpmSparkline,
-                    tpm: tpmSparkline,
-                    cacheReadRate: cacheReadRateSparkline,
-                    cost: costSparkline
-                  }}
+                  refreshRevision={overviewChartRefresh?.revision}
                 />
 
                 <RecentActivityPanel
