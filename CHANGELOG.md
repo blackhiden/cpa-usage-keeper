@@ -4,6 +4,27 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Synchronized `upstream/main` at `fa459955` into `dev`.** Merge commit
+  `9b937d6e` incorporated ten upstream commits: the overview redesign (stat
+  cards #793, recent activity grid and timeline, usage distribution chart and
+  table with source icons #795), the overview series fix that returns the
+  series without merging buckets, and two date/scroll test fixes (#792). All
+  protected `PF-xx` features were preserved (GNN, full request logs, local
+  ranking, Live Flow, viewer enhancements, provider grouping, key-name
+  priority, model test, Telegram, model ranking, Top Spender, viewer routing,
+  Total Token Usage by Model). Conflict resolution kept the fork's
+  `publishedPricingEventDay()` fixture helper (upstream's `legacyUsageDay`
+  made the same 90-day-window fix), kept both the fork's `provider_model_graph`
+  / `daily_average` / `avg_*` locale keys and upstream's new `stats_*` keys in
+  all three locales, kept the fork's `showRankingScopeControl` and PF-06
+  ai-provider reveal-gate note in `UsagePage.tsx`, adopted upstream's
+  redesigned `StatCards` props, and restored upstream's `useChartRefresh()`
+  overview signal (`overviewChartRefresh` / `markOverviewLoaded`) so the new
+  `StatCards` `refreshRevision` works. The `MERGE-PRESERVATION.md` §5 gate
+  passed, targeted suites passed, and `make verify` passed (Go tests, 290
+  frontend test files with 2731 passed / 2 skipped, lint, typecheck, and the
+  production build).
+
 - **Synchronized `upstream/main` at `6bb43393` into `dev`.** Merge commit
   `b66a8816` incorporated two upstream PRs: the Analysis usage distribution tab
   now remembers the selected dimension across page visits and a model-only
