@@ -27,8 +27,8 @@ describe('App usage-page route authorization', () => {
 
   it('keeps the credentials deep link only for viewers with grants', () => {
     expect(getRoleTargetPath('api_key_viewer', '/key-credentials')).toBe('/key-overview');
-    expect(getRoleTargetPath('api_key_viewer', '/key-credentials', false, true)).toBe('/key-credentials');
-    expect(getRoleTargetPath('admin', '/key-credentials', true, true)).toBe('/');
+    expect(getRoleTargetPath('api_key_viewer', '/key-credentials', false, false, true)).toBe('/key-credentials');
+    expect(getRoleTargetPath('admin', '/key-credentials', false, true, true)).toBe('/');
   });
 
   it('keeps API key viewers isolated from administrator routes', () => {

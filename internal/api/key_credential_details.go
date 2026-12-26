@@ -49,7 +49,7 @@ func registerKeyCredentialDetails(router *gin.RouterGroup, identities service.Us
 		}
 	}
 	router.GET("/:id", detail(false, func(c *gin.Context, file service.UsageIdentityDetail) {
-		response := mapUsageIdentityPageRow(file.Identity, &file.CredentialHealth, subscriptionBillingClock(identities)(), quotas)
+		response := mapUsageIdentityPageRow(file.Identity, &file.CredentialHealth, false, subscriptionBillingClock(identities)(), quotas)
 		response.FilePath = nil
 		response.Note = nil
 		response.LastAggregatedUsageEventID = ""

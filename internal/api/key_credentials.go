@@ -56,7 +56,7 @@ func registerKeyCredentials(router *gin.RouterGroup, access service.CredentialAc
 			if i < len(result.CredentialHealth) {
 				health = &result.CredentialHealth[i]
 			}
-			row := mapUsageIdentityPageRow(item, health, now, quotas)
+			row := mapUsageIdentityPageRow(item, health, false, now, quotas)
 			name := helper.RedactSensitiveValue(row.Identity)
 			if row.Alias != nil && strings.TrimSpace(*row.Alias) != "" {
 				name = row.DisplayName
