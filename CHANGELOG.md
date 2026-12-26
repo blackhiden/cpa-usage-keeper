@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **All bundled Live Flow notification sounds are selectable.** Every
+  `web/src/features/usage/notifications/audio/*.webm` file is now registered in
+  `LIVE_FLOW_NOTIFICATION_SOUNDS` and appears in the notification-sound
+  dropdown with a human-readable label (`akh`, `among-us-role-reveal-sound`,
+  `anime-wow-sound-effect`, `dry-fart`, `faaah`, `gila-kamu`,
+  `hah-apa-5-ribu`, `jawa-jawa-jawa`, `jokowi-saya-masih-sanggup-2`,
+  `lho-ya-boleh-wong-ditawarin`, `patrick-pembohong-kau-pembohong`,
+  `rizz-sound-effect`, `spongebob-fail`, `tamatlah-sudah`, `vine-boom`, plus
+  the existing three files and the synthesized ping). Stored-preference
+  validation uses the shared `isLiveFlowNotificationSound` guard so the
+  whitelist cannot drift from the option list. `make verify` was not run in
+  this session.
+
 - **Resolved upstream credential-access merge conflicts while preserving every
   protected feature (`PF-01`…`PF-13`).** Adopted the per-key credential-access
   feature (viewer `/key-credentials` page and details, `has_credentials` session

@@ -353,10 +353,11 @@ Key invariants:
 - **Live Flow request sound.** `web/src/features/usage/liveFlowAudio.ts` plays the
   selected notification sound for each `started` event and a lower, shorter
   synthesized tone for `completed` events with `status >= 400`. The bundled sounds
-  live in `web/src/features/usage/notifications/audio/` (`hidup-jokowi.webm` is the
-  default; `jokowi-saya-akan-lawan.webm` is the alternative) and the synthesized
-  ping remains an option. The header speaker toggle is on by default, persists in
-  `localStorage`, and is rate-limited to one sound per 250 ms. Its settings popover
+  live in `web/src/features/usage/notifications/audio/` (every bundled `*.webm`
+  file is selectable by a human-readable label; `hidup-jokowi.webm` is the
+  default) and the synthesized ping remains an option. The header speaker toggle is
+  on by default, persists in `localStorage`, and is rate-limited to one sound per
+  250 ms. Its settings popover
   (`LiveFlowAudioSettings.tsx`) provides volume (default 100%), a
   notification-sound selector, a visibility mode (always / hidden / visible), a
   per-model mute list, and a sample preview. The toggle click unlocks the

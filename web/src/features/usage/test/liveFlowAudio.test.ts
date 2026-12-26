@@ -6,6 +6,7 @@ import {
   isLiveFlowAudioModelMuted,
   LIVE_FLOW_AUDIO_DEFAULT_VOLUME,
   LIVE_FLOW_AUDIO_MIN_INTERVAL_MS,
+  LIVE_FLOW_AUDIO_NOTIFICATION_STORAGE_KEY,
   LIVE_FLOW_AUDIO_STORAGE_KEY,
   readStoredLiveFlowAudioEnabled,
   readStoredLiveFlowAudioMutedModels,
@@ -19,7 +20,10 @@ import {
   storeLiveFlowAudioVisibility,
   storeLiveFlowAudioVolume,
 } from '../liveFlowAudio'
-import { LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND } from '../notifications/audio'
+import {
+  LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND,
+  LIVE_FLOW_NOTIFICATION_SOUNDS,
+} from '../notifications/audio'
 
 class FakeAudioParam {
   setValueAtTime = vi.fn()
@@ -155,9 +159,42 @@ describe('live flow audio', () => {
     expect(readStoredLiveFlowAudioNotification(adapter)).toBe(LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND)
     storeLiveFlowAudioNotification(adapter, 'synth')
     expect(readStoredLiveFlowAudioNotification(adapter)).toBe('synth')
+    storeLiveFlowAudioNotification(adapter, 'vine-boom')
+    expect(readStoredLiveFlowAudioNotification(adapter)).toBe('vine-boom')
+    storage.set(LIVE_FLOW_AUDIO_NOTIFICATION_STORAGE_KEY, 'not-a-sound')
+    expect(readStoredLiveFlowAudioNotification(adapter)).toBe(LIVE_FLOW_DEFAULT_NOTIFICATION_SOUND)
     expect(readStoredLiveFlowAudioMutedModels(adapter)).toEqual([])
     storeLiveFlowAudioMutedModels(adapter, ['gpt-5', 'claude'])
     expect(readStoredLiveFlowAudioMutedModels(adapter)).toEqual(['gpt-5', 'claude'])
+  })
+
+  it('registers every bundled audio file alongside the synth option', () => {
+    const ids = LIVE_FLOW_NOTIFICATION_SOUNDS.map((option) => option.id)
+    expect(ids).toEqual([
+      'akh',
+      'among-us-role-reveal-sound',
+      'anime-ahh',
+      'anime-wow-sound-effect',
+      'dry-fart',
+      'faaah',
+      'gila-kamu',
+      'hah-apa-5-ribu',
+      'hidup-jokowi',
+      'jawa-jawa-jawa',
+      'jokowi-saya-akan-lawan',
+      'jokowi-saya-masih-sanggup-2',
+      'lho-ya-boleh-wong-ditawarin',
+      'patrick-pembohong-kau-pembohong',
+      'rizz-sound-effect',
+      'spongebob-fail',
+      'tamatlah-sudah',
+      'vine-boom',
+      'synth',
+    ])
+    for (const option of LIVE_FLOW_NOTIFICATION_SOUNDS) {
+      if (option.id === 'synth') expect(option.url).toBeUndefined()
+      else expect(option.url).toBeTruthy()
+    }
   })
 
   it('matches muted models case-insensitively', () => {

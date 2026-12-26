@@ -117,7 +117,9 @@ view.
   each `started` event, and a lower, shorter synthesized tone for `completed`
   events with `status >= 400`. The default notification is the bundled
   `notifications/audio/hidup-jokowi.webm`; the settings popover can switch to
-  `jokowi-saya-akan-lawan.webm` or the synthesized ping. It is on by default,
+  every other bundled `*.webm` sound in `notifications/audio/` (each shown with
+  a readable label from the `live_flow_audio_notification_*` i18n keys) or the
+  synthesized ping. It is on by default,
   persists in `localStorage`, and is rate-limited to one sound per 250 ms so a
   traffic burst does not become a machine gun. The adjacent settings button opens
   a popover with a volume slider (default 100%), a notification-sound selector, a
