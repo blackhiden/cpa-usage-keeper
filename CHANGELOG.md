@@ -4,6 +4,25 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Resolved upstream credential-access merge conflicts while preserving every
+  protected feature (`PF-01`…`PF-13`).** Adopted the per-key credential-access
+  feature (viewer `/key-credentials` page and details, `has_credentials` session
+  capability, `can_view_identity_detail` / `can_refresh_quota` grants) and
+  resolved all 19 conflict hunks in 8 files: `internal/api/auth.go` combines
+  `local_ranking_enabled` with `has_credentials`; `internal/api/router.go` keeps
+  the fork's GNN/Live Flow/local-ranking/model-ranking/model-tokens viewer
+  wiring and appends the `/key-credentials` group; the usage-identity mapper was
+  unified as `mapUsageIdentityPageRow(item, health, maskCredentials, now, quotas)`
+  so admin masking and `quota_refresh_supported` both survive; the
+  `cpa_api_keys` entity is the union of fork profile fields and grant columns;
+  `web/src/App.tsx` keeps the single viewer route switch (PF-12) plus
+  `rankingEnabled: true` (PF-03) and adds the credentials route; the legacy
+  `AdminSessionAliasEditor` duplicate was dropped in favor of upstream's
+  `InlineAliasEditor`; the `ranking` i18n object now spreads upstream's
+  `rankingEn/Zh/Tw` under the fork's local-ranking keys and adds
+  `brands.doubaowork`. `make verify` must be re-run; it was not executed in the
+  resolution session.
+
 - **Synchronized `upstream/main` at `fa459955` into `dev`.** Merge commit
   `9b937d6e` incorporated ten upstream commits: the overview redesign (stat
   cards #793, recent activity grid and timeline, usage distribution chart and

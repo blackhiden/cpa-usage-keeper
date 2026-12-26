@@ -2582,6 +2582,8 @@ export function UsagePage({ onAuthRequired, rankingEnabled = true }: { onAuthReq
                   loading={apiKeySettingsLoading}
                   savingId={apiKeySettingsSavingId}
                   onSaveAlias={handleSaveApiKeyAlias}
+                  onAccessSaved={loadApiKeySettings}
+                  onAuthRequired={onAuthRequired}
                   onNotice={showTopNotice}
                 />
                 <AdminSettingsCard />

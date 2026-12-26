@@ -15,6 +15,7 @@ import (
 	"cpa-usage-keeper/internal/adminsettings"
 	adminsettingshttpapi "cpa-usage-keeper/internal/adminsettings/httpapi"
 	"cpa-usage-keeper/internal/auth"
+	"cpa-usage-keeper/internal/entities"
 	gnnhttpapi "cpa-usage-keeper/internal/gnn/httpapi"
 	liveflowhttpapi "cpa-usage-keeper/internal/liveflow/httpapi"
 	"cpa-usage-keeper/internal/logging"
@@ -44,6 +45,7 @@ type StatusProvider interface {
 }
 
 type QuotaProvider interface {
+	SupportsQuotaRefresh(entities.UsageIdentity) bool
 	GetCodexQuotaHistory(context.Context, quota.CodexQuotaHistoryRequest) (quota.CodexQuotaHistoryResponse, error)
 	DeleteCodexQuotaHistoryCycle(context.Context, string, int64) error
 	SetQuotaCyclePlan(context.Context, string, int64, *string) (quota.QuotaCyclePlan, error)
@@ -260,7 +262,7 @@ func NewRouter(
 	registerUsageSessionsRoute(adminProtected, usageProvider, usageIdentityProvider, cpaAPIKeyProvider)
 	registerUsageEventImportRoute(adminProtected, usageEventImport)
 	registerUsageEventsLiveRoute(adminProtected, usageProvider, usageIdentityProvider, cpaAPIKeyProvider, usageEventsLive, costReadGate, authHandler, usageEventsLiveContext)
-	registerUsageIdentityRoutes(adminProtected, usageIdentityProvider)
+	registerUsageIdentityRoutes(adminProtected, usageIdentityProvider, quotaProvider)
 	registerErrorEventRoutes(adminProtected, errorEventProvider)
 	registerCredentialManagementRoutes(adminProtected, credentialsProvider)
 	registerCredentialStatusRoutes(adminProtected, credentialStatusProvider)
@@ -325,6 +327,11 @@ func NewRouter(
 		_, _, ok := activeAPIKeyViewerContext(c)
 		return ok
 	})
+	if access, ok := cpaAPIKeyProvider.(service.CredentialAccessProvider); ok && usageIdentityProvider != nil {
+		credentials := keyViewerProtected.Group("/key-credentials")
+		registerKeyCredentials(credentials, access, usageIdentityProvider, quotaProvider)
+		registerKeyCredentialDetails(credentials, usageIdentityProvider, quotaProvider, usageProvider, errorEventProvider, cpaAPIKeyProvider)
+	}
 
 	registerStaticRoutes(router, appGroup, staticFS, authConfig.FrameAncestorOrigins, basePath, nil)
 

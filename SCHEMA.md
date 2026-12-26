@@ -11,7 +11,8 @@ fresh default deployments use the path documented in `docs/CONFIGURATION.md`.
 | --- | --- |
 | `usage_events` | Durable raw CPA usage events. |
 | `redis_usage_inboxes` | At-least-once ingest inbox before event processing. |
-| `cpa_api_keys` | CPA API-key metadata, display data, and local-ranking profile fields. |
+| `cpa_api_keys` | CPA API-key metadata, display data, local-ranking profile fields, and per-key credential-access flags. |
+| `cpa_api_key_identities` | Per-API-key grants linking a native CPA key to `usage_identities` credentials. |
 | `usage_identities` | Aggregated credential and provider identity data. |
 | `usage_overview_hourly_stats`, `usage_overview_daily_stats`, `usage_activity_stats`, `usage_latency_stats` | Derived analytics rollups. |
 | `usage_aggregation_checkpoints` | Optimistic-concurrency progress cursors for rollup pipelines. |
@@ -44,6 +45,16 @@ nullable `cpa_api_keys.local_ranking_avatar_id` column after the v2 cleanup.
 Current-day, yesterday, and current-month snapshots are created on the first
 applicable leaderboard read when absent, then refreshed by the five-minute
 background runner.
+
+## Credential access grants
+
+Migration `20261214_key_credential_grants` creates `cpa_api_key_identities`
+(one row per native CPA API key and granted `usage_identities` credential), and
+`20261214_key_credential_permissions` adds the `cpa_api_keys` flags
+`can_view_identity_detail` and `can_refresh_quota`. Both flags default to `false`
+and stay true only while at least one grant remains. The API-key viewer session
+returns `has_credentials`, and the viewer `/key-credentials` routes require a
+native CPA key with at least one grant.
 
 ## Model ranking expansion storage
 
