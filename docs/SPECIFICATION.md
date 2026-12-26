@@ -103,7 +103,7 @@ keys that are synchronized from CPA itself.
   shown, never the raw or masked key. A speaker toggle plays a notification sound
   for each incoming request and a lower tone for failed completions; the default
   notification is the bundled `hidup-jokowi.webm`, and the settings popover can
-  switch to another bundled sound or the synthesized ping. It is on by default
+  switch to any other bundled sound or the synthesized ping. It is on by default
   and the preference is remembered. Its settings popover offers volume, a
   notification-sound selector, a visibility mode (always / hidden / visible), a
   per-model mute list, and a sample preview. Edges anchor on the side that faces the
