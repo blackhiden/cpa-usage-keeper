@@ -15,6 +15,7 @@ fi
 
 # --- Step 1: Choose Environment ---
 # --- Step 2: Execute based on choice ---
+ARCHITECTURE=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
 APP_VERSION="$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")"
 BASE_NAME="ghcr.io/blackhiden/cpa-usage-keeper"
 echo -n "Enter you version: "
