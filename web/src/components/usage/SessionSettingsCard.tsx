@@ -2,7 +2,9 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { notify } from '@/stores';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { LoadState } from '@/components/ui/LoadState';
 import { InlineAliasEditor } from './InlineAliasEditor';
 import { useScrollBoundaryContainment } from '@/hooks/useScrollBoundaryContainment';
 import type { AuthManagedSessionItem, IPGeo } from '@/lib/types';
@@ -11,6 +13,8 @@ import styles from './SessionSettingsCard.module.scss';
 export interface SessionSettingsCardProps {
   sessions: AuthManagedSessionItem[];
   loading?: boolean;
+  failed?: boolean;
+
   revokingId?: string | null;
   aliasSavingId?: string | null;
   onLogout: (session: AuthManagedSessionItem) => void | Promise<void>;
@@ -61,7 +65,7 @@ function getSessionIPGeoLabel(geo: IPGeo | undefined, t: (key: string) => string
   return null;
 }
 
-export function SessionSettingsCard({ sessions, loading = false, revokingId = null, aliasSavingId = null, onLogout, onSaveAlias }: SessionSettingsCardProps) {
+export function SessionSettingsCard({ sessions, loading = false, failed = false, revokingId = null, aliasSavingId = null, onLogout, onSaveAlias }: SessionSettingsCardProps) {
   const { t } = useTranslation();
   const [confirmingSession, setConfirmingSession] = useState<AuthManagedSessionItem | null>(null);
   const sessionSettingsBodyRef = useRef<HTMLDivElement | null>(null);
@@ -74,9 +78,13 @@ export function SessionSettingsCard({ sessions, loading = false, revokingId = nu
     if (!confirmingSession) {
       return;
     }
-    await onLogout(confirmingSession);
-    setConfirmingSession(null);
-  }, [confirmingSession, onLogout]);
+    try {
+      await onLogout(confirmingSession);
+      setConfirmingSession(null);
+    } catch {
+      notify.error(t('usage_stats.session_settings_logout_failed'), { key: 'session-logout' });
+    }
+  }, [confirmingSession, onLogout, t]);
 
   return (
     <Card
@@ -84,8 +92,8 @@ export function SessionSettingsCard({ sessions, loading = false, revokingId = nu
       className={`${styles.detailsFixedCard} ${styles.sessionSettingsCard}`}
     >
       <div ref={sessionSettingsBodyRef} className={styles.sessionSettingsBody}>
-        {loading && sessions.length === 0 ? (
-          <div className={styles.hint}>{t('common.loading')}</div>
+        {sessions.length === 0 && (failed || loading) ? (
+          <LoadState failure={failed && t('usage_stats.session_settings_load_failed')} />
         ) : sessions.length === 0 ? (
           <div className={styles.hint}>{t('usage_stats.session_settings_empty')}</div>
         ) : (

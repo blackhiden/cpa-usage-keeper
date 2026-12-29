@@ -32,6 +32,7 @@ import (
 	"cpa-usage-keeper/internal/service"
 	"cpa-usage-keeper/internal/telegram"
 	"cpa-usage-keeper/internal/version"
+	"cpa-usage-keeper/internal/wrapped"
 	webui "cpa-usage-keeper/web"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
@@ -356,6 +357,7 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 				UsageEventImport:       service.NewUsageEventImportService(syncService),
 				ErrorEvents:            errorEventService,
 				Quota:                  quotaService,
+				Wrapped:                wrapped.NewService(db),
 				CPAAPIKeys:             cpaAPIKeyService,
 				HideAPIKeyPlaintext:    cfg.HideAPIKeyPlaintext,
 				Credentials:            credentialsManagementService,

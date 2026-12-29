@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { UsageIdentity } from '@/lib/types'
 import { ProviderBrandIcon } from '@/components/ProviderBrandIcon'
+import { resolveSourceBrand } from '@/lib/brands'
 import { CredentialCardShell, MetricPill, RequestMetric, TonePercent, successRateTone, formatCredentialNumber, cacheReadRateTone } from './CredentialSectionShell'
 import { buildAiProviderCredentialRows } from './credentialViewModels'
 
@@ -21,7 +22,7 @@ export function ProviderKeyCard({ keyData }: ProviderKeyCardProps) {
   return (
     <CredentialCardShell
       identityId={row.identity.id}
-      icon={<ProviderBrandIcon providerType={row.identity.type} size={40} />}
+      icon={<ProviderBrandIcon brand={resolveSourceBrand(row.identity.type)} size={40} />}
       title={row.displayName}
       badges={row.priorityLabel ? <span>{row.priorityLabel}</span> : undefined}
       metrics={

@@ -1,5 +1,6 @@
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LoadState } from '@/components/ui/LoadState'
 import { SwitchControl } from '@/components/ui/SwitchControl'
 import styles from './CredentialSections.module.scss'
 import cardStyles from './cards/CredentialCards.module.scss'
@@ -26,6 +27,7 @@ interface AiProviderCredentialsSectionProps {
   title?: string
   subtitle?: string
   allowManagement?: boolean
+  failed?: boolean
   viewMode?: CredentialViewMode
   onViewModeChange?: (mode: CredentialViewMode) => void
   /** 编辑行消失时，焦点留在当前列表的原生筛选控件，不改变页面容器。 */
@@ -42,7 +44,7 @@ interface AiProviderCredentialsSectionProps {
   onSortChange: (sort: UsageIdentityPageSort) => void
 }
 
-export function AiProviderCredentialsSection({ rows, total, page, totalPages, pageSize, activeOnly, sort, loading, title, subtitle, allowManagement = true, viewMode = 'list', onViewModeChange, editFallbackRef, onEdit, onOpenDetails, statusPendingIdentityIds, onToggleStatus, onSavePriority, onPageChange, onPageSizeChange, onActiveOnlyChange, onSortChange }: AiProviderCredentialsSectionProps) {
+export function AiProviderCredentialsSection({ rows, total, page, totalPages, pageSize, activeOnly, sort, loading, failed = false, title, subtitle, allowManagement = true, viewMode = 'list', onViewModeChange, editFallbackRef, onEdit, onOpenDetails, statusPendingIdentityIds, onToggleStatus, onSavePriority, onPageChange, onPageSizeChange, onActiveOnlyChange, onSortChange }: AiProviderCredentialsSectionProps) {
   const { t } = useTranslation()
 
   return (
@@ -75,8 +77,9 @@ export function AiProviderCredentialsSection({ rows, total, page, totalPages, pa
         </div>
       ) : undefined}
     >
-      {loading && rows.length === 0 && <div className={styles.credentialEmptyState}>{t('common.loading')}</div>}
-      {!loading && rows.length === 0 && <div className={styles.credentialEmptyState}>{t('usage_stats.credentials_ai_providers_empty')}</div>}
+      {rows.length === 0 && (failed || loading
+        ? <LoadState failure={failed && t('usage_stats.credentials_ai_providers_load_failed')} />
+        : <div className={styles.credentialEmptyState}>{t('usage_stats.credentials_ai_providers_empty')}</div>)}
       {viewMode === 'cards'
         ? <AiProviderCardsView rows={rows} onEdit={onEdit} onOpenDetails={onOpenDetails}
             statusPendingIdentityIds={statusPendingIdentityIds} onToggleStatus={onToggleStatus} onSavePriority={onSavePriority} />

@@ -442,7 +442,7 @@
 
 .noticeBox,
 .successBox,
-.errorBox {
+.rankingErrorBox {
   padding: 10px 11px;
   border: 1px solid var(--border-color);
   border-radius: 10px;
@@ -459,7 +459,7 @@
   background: var(--success-badge-bg);
 }
 
-.errorBox {
+.rankingErrorBox {
   color: var(--warning-text);
   border-color: var(--warning-border);
   background: var(--warning-bg);

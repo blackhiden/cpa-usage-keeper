@@ -66,7 +66,6 @@ export function KeyRankingPage({ apiKey, onNavigate, onAuthRequired }: KeyRankin
     <KeyViewerShell
       activePage="ranking"
       apiKey={apiKey}
-      loading={localRankingData.leaderboardLoading && !localRankingData.leaderboard}
       filters={[]}
       onRefresh={() => void handleManualRefresh()}
       refreshing={manualRefreshLoading}

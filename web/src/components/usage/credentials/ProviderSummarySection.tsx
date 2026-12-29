@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ProviderBrandIcon } from '@/components/ProviderBrandIcon'
+import { resolveSourceBrand } from '@/lib/brands'
 import { Select } from '@/components/ui/Select'
 import { ApiError, listProviders } from '@/lib/api'
 import type { ProviderSummary } from '@/lib/types'
@@ -105,7 +106,7 @@ export function ProviderSummarySection({ onAuthRequired, refreshRevision = 0 }: 
       {providers.map((provider) => (
         <CredentialRowShell
           key={provider.provider}
-          icon={<ProviderBrandIcon providerType={provider.provider_type || provider.provider} size={30} />}
+          icon={<ProviderBrandIcon brand={resolveSourceBrand(provider.provider_type || provider.provider)} size={30} />}
           title={provider.provider}
           subtitle={provider.provider_type || undefined}
           badges={null}
