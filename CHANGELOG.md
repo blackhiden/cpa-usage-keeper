@@ -4,6 +4,36 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Synchronized `upstream/main` at `39806446` into `dev`.** Merge commit
+  `8f214392` incorporated 97 upstream commits: the 2026 yearly review
+  (`internal/wrapped` + `web/src/features/wrapped`, admin-only
+  `GET /api/v1/wrapped/*`), the shared feedback refactor (toast viewport,
+  toolbar `RefreshStatusChip`/`StatusChip`, `LoadState`, retired page error
+  boxes), overview chart sparse-data fixes, and demo/release CI updates. All
+  protected `PF-xx` features were preserved (GNN, full request logs, local
+  ranking, Live Flow, viewer enhancements, provider grouping, key-name
+  priority, model test, Telegram, model ranking, Top Spender, viewer routing,
+  Total Token Usage by Model). Conflict resolution kept the fork's
+  `internal/api/router.go` wiring (added upstream's `Wrapped` provider without
+  re-enabling community ranking), kept the fork's `KeyRankingPage` +
+  `KeyRankingPage.test.tsx` (upstream's community-ranking page/test stayed
+  deleted), kept upstream's community `RankingSection` deleted, combined the
+  fork's ranking state with upstream's toast refactor in `UsagePage.tsx`,
+  kept the fork's `SessionSettingsCard` IP-geo label and
+  `AiProviderCredentialsSection` provider-detail props while adopting
+  upstream's `failed` props, and kept both sides' locale keys in
+  `web/src/i18n/index.ts`. Follow-up fixes required by the merged baseline:
+  adapted the fork's `ProviderBrandIcon` call sites to the brand registry
+  (`resolveSourceBrand`), dropped the removed `KeyViewerShell` `loading` prop
+  from the viewer pages, renamed retired `.errorBox` classes in the fork's
+  ranking/provider dialogs, materialized the English fallback for `ru`
+  (fork-only namespaces + Russian plural forms) with Russian translations for
+  the Live Flow fullscreen labels, and mocked `fetchAdminSettings` in
+  upstream's settings-feedback test. The `MERGE-PRESERVATION.md` §5 gate
+  passed, targeted suites passed, and `make verify` passed (Go tests, 309
+  frontend test files with 2996 passed / 2 skipped, lint, typecheck, and the
+  production build).
+
 - **All bundled Live Flow notification sounds are selectable.** Every
   `web/src/features/usage/notifications/audio/*.webm` file is now registered in
   `LIVE_FLOW_NOTIFICATION_SOUNDS` and appears in the notification-sound
