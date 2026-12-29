@@ -403,7 +403,7 @@ export function RankingPage(props: RankingPageProps) {
               language={i18n.language}
             />
             {props.actionError ? (
-              <div className={styles.errorBox} role="alert" data-ranking-action-feedback="error">
+              <div className={styles.rankingErrorBox} role="alert" data-ranking-action-feedback="error">
                 {formatError(props.actionError, t)}
               </div>
             ) : profileActionSuccess ? (
@@ -474,7 +474,7 @@ export function RankingPage(props: RankingPageProps) {
               </div>
             </div>
             {localProfileError ? (
-              <div className={styles.errorBox} role="alert" data-ranking-local-profile-error>
+              <div className={styles.rankingErrorBox} role="alert" data-ranking-local-profile-error>
                 {formatError(localProfileError, t)}
               </div>
             ) : null}

@@ -78,6 +78,7 @@ type OptionalProviders struct {
 	UsageIdentity          service.UsageIdentityProvider
 	ErrorEvents            service.ErrorEventProvider
 	Quota                  QuotaProvider
+	Wrapped                WrappedProvider
 	CPAAPIKeys             service.CPAAPIKeyProvider
 	HideAPIKeyPlaintext    bool
 	Credentials            service.CredentialsManagementProvider
@@ -174,6 +175,7 @@ func NewRouter(
 	var modelTestProvider *modeltest.Service
 	var adminSettingsProvider *adminsettings.Service
 	var telegramProvider *telegram.Service
+	var wrappedProvider WrappedProvider
 	var statusConfig StatusRouteConfig
 	var liveFlowClient LiveFlowProvider
 	var liveFlowModelsProvider liveflowhttpapi.Provider
@@ -206,6 +208,7 @@ func NewRouter(
 		modelTestProvider = optionalProviders[0].ModelTest
 		adminSettingsProvider = optionalProviders[0].AdminSettings
 		telegramProvider = optionalProviders[0].Telegram
+		wrappedProvider = optionalProviders[0].Wrapped
 		statusConfig = optionalProviders[0].Status
 		liveFlowClient = optionalProviders[0].LiveFlowClient
 		// Live Flow model history shares the relay's authorization
@@ -260,6 +263,9 @@ func NewRouter(
 	registerUsageAnalysisRoute(adminProtected, usageProvider, cpaAPIKeyProvider, subscriptionQuotaProvider)
 	registerUsageEventsRoute(adminProtected, usageProvider, usageIdentityProvider, cpaAPIKeyProvider, requestLogProvider, requestLogDownloadTokens, statusConfig.CPARequestLogAccessEnabled, usageEventsLive != nil)
 	registerUsageSessionsRoute(adminProtected, usageProvider, usageIdentityProvider, cpaAPIKeyProvider)
+	if wrappedProvider != nil {
+		registerWrappedRoutes(adminProtected, wrappedProvider)
+	}
 	registerUsageEventImportRoute(adminProtected, usageEventImport)
 	registerUsageEventsLiveRoute(adminProtected, usageProvider, usageIdentityProvider, cpaAPIKeyProvider, usageEventsLive, costReadGate, authHandler, usageEventsLiveContext)
 	registerUsageIdentityRoutes(adminProtected, usageIdentityProvider, quotaProvider)

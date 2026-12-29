@@ -23,7 +23,6 @@ export function KeyModelsPage({ apiKey, rankingEnabled, onNavigate, onAuthRequir
       rankingEnabled={rankingEnabled}
       activePage="models"
       apiKey={apiKey}
-      loading={catalog.loading && !catalog.loaded}
       onRefresh={refresh}
       refreshing={catalog.loading}
       onNavigate={onNavigate}

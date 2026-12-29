@@ -280,7 +280,6 @@ export function KeyEventsPage({ apiKey, rankingEnabled, onNavigate, onAuthRequir
       rankingEnabled={rankingEnabled}
       activePage="events"
       apiKey={apiKey}
-      loading={eventsLoading}
       filters={[
         <TimeRangeControl
           key="range"

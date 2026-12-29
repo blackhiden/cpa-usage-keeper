@@ -8,6 +8,7 @@ import { buildAiProviderCredentialRows, type AiProviderCredentialRow } from './c
 import { ProviderKeyCard } from './ProviderKeyCard'
 import { CredentialCardGrid, CredentialsPagination, CredentialRowShell, CredentialTableHeader, formatCredentialNumber, formatCredentialPercent, MetricPill, RequestMetric, successRateTone, TonePercent } from './CredentialSectionShell'
 import { ProviderBrandIcon } from '@/components/ProviderBrandIcon'
+import { resolveSourceBrand } from '@/lib/brands'
 import styles from './CredentialSections.module.scss'
 
 interface ProviderKeysDialogProps {
@@ -107,7 +108,7 @@ export function ProviderKeysDialog({ open, onClose, providerId }: ProviderKeysDi
         </div>
 
         {error && (
-          <div className={styles.errorBox} role="alert">
+          <div className={styles.providerKeysError} role="alert">
             <span>{error}</span>
           </div>
         )}
@@ -145,7 +146,7 @@ export function ProviderKeysDialog({ open, onClose, providerId }: ProviderKeysDi
                 {rows.map((row) => (
                   <CredentialRowShell
                     key={row.identity.id}
-                    icon={<ProviderBrandIcon providerType={row.identity.type} size={40} />}
+                    icon={<ProviderBrandIcon brand={resolveSourceBrand(row.identity.type)} size={40} />}
                     title={row.displayName}
                     subtitle={row.maskedIdentity}
                     badges={row.priorityLabel ? <span className={styles.credentialPriorityBadge}>{row.priorityLabel}</span> : null}

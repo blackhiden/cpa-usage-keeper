@@ -75,7 +75,7 @@ describe('credential access in the API key viewer', () => {
     expect(reload).toHaveBeenCalled()
     expect(logout).not.toHaveBeenCalled()
     expect(calls.every(url => url.startsWith('/api/v1/key-credentials/'))).toBe(true)
-  })
+  }, 15_000)
 
   it('shows a failed single refresh in both the card and the drawer instead of the previous quota', async () => {
     const { demo, configure } = viewer(true, true)

@@ -79,6 +79,9 @@ internal/api ────── Gin router, handlers, auth middleware, DTO mappi
         │                          (self-contained: contract, rendering,
         │                          Bot API client, limiter; HTTP surface in
         │                          internal/telegram/httpapi)
+        ├── internal/wrapped ───── 2026 yearly review (read-only usage summary,
+        │                          highlights, quota stats; HTTP surface in
+        │                          internal/api/wrapped.go)
         ├── internal/adminsettings settings service for encrypted Admin Settings
         │                          key storage, bounded model-test timeouts, and
         │                          encrypted Telegram notification settings
@@ -240,6 +243,16 @@ Key invariants:
 - Styling: SCSS (dart-sass) global layers + **CSS Modules** per component;
   theming via `data-theme` (light "white" / dark / auto).
 - Charts: **Chart.js 4** via `react-chartjs-2` (`src/lib/chartjs.ts`).
+- **Shared feedback layer (upstream `39806446`):** user-visible failures and
+  confirmations go through the shared toast viewport (`ToastViewport` +
+  `useNotificationStore`/`notify`) and the toolbar status chip
+  (`RefreshStatusChip`/`StatusChip`); loading and failure placeholders use
+  `LoadState`. Page-level error boxes and ad-hoc notices are retired and
+  guarded by `src/test/uiArchitectureGuard.test.ts`.
+- **2026 yearly review (`wrapped`, upstream `39806446`):** the admin header
+  opens a full-screen review (`web/src/features/wrapped/`) fed by the
+  admin-only `GET /api/v1/wrapped/*` routes (`internal/wrapped/`,
+  `internal/api/wrapped.go`). The entry is hidden in demo mode.
 - **Credential list views (upstream `749298a5`):** the Credentials and
   AI-provider credential sections offer switchable card and list layouts with
   independent persisted preferences (`credentialListPreferences.ts`). The
