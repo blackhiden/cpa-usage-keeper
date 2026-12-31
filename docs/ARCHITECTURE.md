@@ -149,6 +149,17 @@ BackupMaintenance** — then serves HTTP (`ListenAndServe` or
 `ListenAndServeTLS`). `Close()` shuts down in strict reverse order: stop
 tasks → quota stop → cache close → reader pool → writer pool → logs.
 
+The startup pipeline (`internal/app/startup_pipeline.go`) opens the unmigrated
+database pools, runs the pricing bootstrap/migration, then calls
+`buildReadyApp` with the shared CPA client and inbox pending tracker created
+during `Initialize`; `installReadyApp` transfers the ready runners (including
+the fork's `LocalRanking` and `ModelTokens`) onto the live `App`. Metadata sync
+prefers a single `GET /v8/management/config` snapshot (access API keys,
+provider groups, ETag) and falls back to the nine per-endpoint reads; an
+unchanged ETag with the same credential version skips the API-key and provider
+diff/write. The fork's `/v0/management/auth-api-keys` key-name read still runs
+when the config changed so `cpa_api_keys.key_name` stays populated.
+
 ---
 
 ## 4. Data Flow — Event Ingestion & Aggregation

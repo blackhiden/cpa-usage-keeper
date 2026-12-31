@@ -4,6 +4,34 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Synchronized `upstream/main` at `bbaad729` into `dev`.** Merge commit
+  `2fa08538` incorporated 33 upstream commits (the ingestion/storage/caching/
+  worker performance wave, #814): direct usage ingest with deferred-batch
+  replay, bounded live-event buffers, batched SQLite writes and a 16-statement
+  writer cache, reader mmap/page-cache tuning, online backups from a read
+  snapshot, single-GET `/v8/management/config` metadata snapshots with ETag
+  caching, CPA version observation, and session-activity shutdown ordering. All
+  protected `PF-xx` features were preserved (GNN, full request logs, local
+  ranking, Live Flow, viewer enhancements, provider grouping, key-name
+  priority, model test, Telegram, model ranking, Top Spender, viewer routing,
+  Total Token Usage by Model). Conflict resolution kept the fork's
+  `internal/ranking` package (upstream's `worker.go` and `test/service_test.go`
+  stayed deleted), combined upstream's config-snapshot/ETag metadata flow with
+  the fork's `FetchAuthAPIKeys` key-name sync (`syncManagementAPIKeys` keeps
+  its auth-keys-first signature), kept the fork's `cpaClient.SetLiveFlowAPIKey`
+  call and `LocalRanking`/`ModelTokens` wiring alongside upstream's
+  `SessionManager`/`cpaClient`/`normalIngestWriter`/`inboxPendingTracker`
+  fields, kept both `ManagementConfigResult` and `ConfigSnapshotResult`, and
+  renamed the fork's `/v0/management/config` constant to
+  `cpaManagementConfigV0Endpoint` (upstream's `/v8/management/config` keeps
+  `cpaManagementConfigEndpoint`). Follow-up fixes required by the merged
+  baseline: `usageEventAggregationsCaughtUp` now returns `(maxEventID, ready,
+  err)`, so the fork's `model_ranking`/`model_tokens` archive-gate branches
+  return the watermark too. The `MERGE-PRESERVATION.md` §5 gate passed,
+  targeted suites passed, and `make verify` passed (Go tests, 309 frontend
+  test files with 2996 passed / 2 skipped, lint, typecheck, and the production
+  build).
+
 - **Synchronized `upstream/main` at `39806446` into `dev`.** Merge commit
   `8f214392` incorporated 97 upstream commits: the 2026 yearly review
   (`internal/wrapped` + `web/src/features/wrapped`, admin-only
