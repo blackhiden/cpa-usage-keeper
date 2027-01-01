@@ -4,6 +4,41 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Synchronized `upstream/main` at `e25f1711` into `dev`.** Merge commit
+  `e2bd2315` incorporated 18 upstream commits (CI/release workflow
+  parallelisation and test-runner tuning, no application behavior change):
+  `ci(backend): skip SQLite fsync in Go tests` (#815, `CGO_CFLAGS` with
+  `-DSQLITE_NO_SYNC`), `ci(backend): share a warm Go build cache from main`
+  (#816, new `warm-cache.yml` + `test(ci): verify warm-cache setup-go inputs
+  match backend CI`), `ci(frontend): shard tests and run checks in parallel`
+  (#819, matrix `checks` + three test shards), `ci(windows): use the
+  preinstalled gcc for backend tests` (#818), `ci(docker): build each
+  architecture on a native runner` (#820, new `build-docker.yml`),
+  `ci(release): build in parallel with CI and gate only publishing` (#821, new
+  `build-binaries.yml`), `ci: run demo/release/docker workflow tests when those
+  workflows change`, and `test(demo): avoid loading every request page in
+  credential access tests`. Upstream touched only `.github/workflows/*`,
+  `cmd/server/test/release_workflow_test.go`,
+  `cmd/server/test/warm_cache_workflow_test.go` (new),
+  `internal/api/test/usage_events_live_test.go` (shorter heartbeat interval),
+  and `web/src/demo/test/keyCredentials.test.tsx`. Conflict resolution:
+  `.github/workflows/ci.yml` kept the fork's backend-job frontend build (Node
+  setup, `npm --prefix ./web ci`, `npm --prefix ./web run build`, required
+  before `go test` embeds `web/dist`) and adopted upstream's
+  `actions/cache/restore` step plus the unified `go test -count=1` step
+  (`shell: bash`, `TMP`/`TEMP` on `runner.temp`); the obsolete `Set up MSYS2`
+  step was dropped because upstream now relies on the Windows image's
+  preinstalled gcc. `release-binaries.yml` auto-merged upstream's rewrite with
+  the fork's `blackhiden` repository URL, and `keyCredentials.test.tsx`
+  auto-merged upstream's single-request assertion with the fork's 15 s timeout.
+  All protected `PF-xx` features were preserved (GNN, full request logs, local
+  ranking, Live Flow, viewer enhancements, provider grouping, key-name
+  priority, model test, Telegram, model ranking, Top Spender, viewer routing,
+  Total Token Usage by Model). The `MERGE-PRESERVATION.md` §5 gate passed,
+  targeted Go and frontend suites passed, and `make verify` passed (Go tests,
+  46 packages; 309 frontend test files with 2996 passed / 2 skipped; lint;
+  typecheck; production build).
+
 - **Synchronized `upstream/main` at `bbaad729` into `dev`.** Merge commit
   `2fa08538` incorporated 33 upstream commits (the ingestion/storage/caching/
   worker performance wave, #814): direct usage ingest with deferred-batch
